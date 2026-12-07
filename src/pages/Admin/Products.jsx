@@ -5,6 +5,7 @@ import {
   ShoppingBag,
   Layers,
   RefreshCw,
+  Plus,
 } from "lucide-react";
 
 import { getProducts } from "../../services/productService";
@@ -72,14 +73,24 @@ function Products() {
           </p>
         </div>
 
-        <button
-          onClick={fetchProducts}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-[#EDEFE3] bg-white px-4 py-3 text-sm transition hover:bg-[#EDEFE3] disabled:opacity-50"
-        >
-          <RefreshCw size={16} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => console.log("Add Product")}
+            className="flex items-center gap-2 rounded-xl bg-[#A5A77D] px-4 py-3 text-sm text-white transition hover:bg-[#92966C]"
+          >
+            <Plus size={17} />
+            Add Product
+          </button>
+
+          <button
+            onClick={fetchProducts}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-xl border border-[#EDEFE3] bg-white px-4 py-3 text-sm transition hover:bg-[#EDEFE3] disabled:opacity-50"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Statistics */}
@@ -153,11 +164,10 @@ function Products() {
             <button
               key={filter.value}
               onClick={() => setActiveFilter(filter.value)}
-              className={`shrink-0 rounded-xl px-4 py-3 text-sm transition ${
-                activeFilter === filter.value
+              className={`shrink-0 rounded-xl px-4 py-3 text-sm transition ${activeFilter === filter.value
                   ? "bg-[#A5A77D] text-white"
                   : "border border-[#EDEFE3] bg-white text-[#766C51] hover:bg-[#EDEFE3]"
-              }`}
+                }`}
             >
               {filter.label}
             </button>
@@ -276,11 +286,10 @@ function Products() {
 
                       <td className="px-6 py-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs ${
-                            totalStock > 0
+                          className={`rounded-full px-3 py-1 text-xs ${totalStock > 0
                               ? "bg-[#EDEFE3] text-[#71805C]"
                               : "bg-red-50 text-red-500"
-                          }`}
+                            }`}
                         >
                           {totalStock > 0
                             ? "In Stock"

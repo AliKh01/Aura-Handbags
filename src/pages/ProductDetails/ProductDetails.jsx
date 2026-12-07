@@ -103,8 +103,8 @@ function ProductDetails() {
   const selectedVariant = isAccessory
     ? variants[0]
     : variants.find(
-        (variant) => variant.color?.name === selectedColor
-      );
+      (variant) => variant.color?.name === selectedColor
+    );
 
   // Stock
   const stock = Number(selectedVariant?.stock) || 0;
@@ -117,15 +117,15 @@ function ProductDetails() {
 
   const fallbackImages = isAccessory
     ? fallbackProduct?.images ||
-      (fallbackProduct?.image ? [fallbackProduct.image] : [])
+    (fallbackProduct?.image ? [fallbackProduct.image] : [])
     : fallbackProduct?.variants?.[selectedColor]?.images ||
-      fallbackProduct?.images ||
-      (fallbackProduct?.image ? [fallbackProduct.image] : []);
+    fallbackProduct?.images ||
+    (fallbackProduct?.image ? [fallbackProduct.image] : []);
 
   // Selected images
   const selectedImages =
     selectedVariant?.images?.length > 0
-      ? selectedVariant.images
+      ? selectedVariant.images.map((image) => image.image_url)
       : fallbackImages;
 
   const totalPrice = Number(product.price) * quantity;
@@ -221,11 +221,10 @@ function ProductDetails() {
                   <button
                     key={`${selectedVariant?.id}-${index}`}
                     onClick={() => setSelectedImage(index)}
-                    className={`h-16 w-16 overflow-hidden border-2 transition ${
-                      selectedImage === index
+                    className={`h-16 w-16 overflow-hidden border-2 transition ${selectedImage === index
                         ? "border-aura-brown"
                         : "border-transparent"
-                    }`}
+                      }`}
                   >
                     <img
                       src={image}
@@ -296,15 +295,13 @@ function ProductDetails() {
                             ? `${color.name} - ${variant.stock} available`
                             : `${color.name} - Out of Stock`
                         }
-                        className={`flex items-center gap-2 border px-4 py-2 text-xs transition ${
-                          selected
+                        className={`flex items-center gap-2 border px-4 py-2 text-xs transition ${selected
                             ? "border-aura-brown bg-aura-brown text-white"
                             : "border-aura-brown/20 text-aura-brown hover:border-aura-brown"
-                        } ${
-                          !available
+                          } ${!available
                             ? "cursor-not-allowed opacity-30 line-through"
                             : ""
-                        }`}
+                          }`}
                       >
                         {selected && <Check size={13} />}
                         {color.name}
