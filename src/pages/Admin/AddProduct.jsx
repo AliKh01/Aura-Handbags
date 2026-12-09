@@ -1,7 +1,237 @@
+import { useState, useEffect } from "react";
+import { getCollections, getColors } from "../../services/productService";
 function AddProduct({ onClose, onSuccess }) {
+  const [formData, setFormData] = useState({
+    name: "",
+    product_type: "handbag",
+    description: "",
+    price: "",
+    cost_price: "",
+    material: "",
+    dimensions: "",
+    collection_id: "",
+    is_featured: false,
+    is_active: true,
+  });
+  const [collections, setCollections] = useState([]);
+  const [collectionsLoading, setCollectionsLoading] = useState(true);
+  const [colors, setColors] = useState([]);
+  const [colorsLoading, setColorsLoading] = useState(true);
+  const [selectedVariants, setSelectedVariants] = useState([]);
+  const [accessoryVariant, setAccessoryVariant] = useState({
+    stock: "",
+    images: [],
+  });
+
+  useEffect(() => {
+    async function fetchCollections() {
+      try {
+        const [collectionsData, colorsData] = await Promise.all([
+          getCollections(),
+          getColors(),
+        ]);
+
+        setCollections(collectionsData);
+        setColors(colorsData);
+      } catch (error) {
+        console.error("Collections error:", error);
+      } finally {
+        setCollectionsLoading(false);
+        setColorsLoading(false);
+      }
+    }
+
+    fetchCollections();
+  }, []);
+  function handleChange(e) {
+    const { name, value, type, checked } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+
+  }
+  function addVariant() {
+    setSelectedVariants((prev) => [
+      ...prev,
+      {
+        colorId: "",
+        stock: "",
+        images: [],
+      },
+    ]);
+  }
+
+  function removeVariant(index) {
+    setSelectedVariants((prev) =>
+      prev.filter((_, i) => i !== index)
+    );
+  }
+
+  function updateVariant(index, field, value) {
+    setSelectedVariants((prev) =>
+      prev.map((variant, i) =>
+        i === index
+          ? { ...variant, [field]: value }
+          : variant
+      )
+    );
+  }
+  function handleImageChange(e, variantIndex = null) {
+    const files = Array.from(e.target.files);
+
+    const newImages = files.map((file) => ({
+      file,
+      is_primary: false,
+    }));
+
+    if (formData.product_type === "accessory") {
+      setAccessoryVariant((prev) => ({
+        ...prev,
+        images: [...prev.images, ...newImages].map((image, index) => ({
+          ...image,
+          is_primary:
+            prev.images.length === 0 && index === 0
+              ? true
+              : image.is_primary,
+        })),
+      }));
+    } else {
+      setSelectedVariants((prev) =>
+        prev.map((variant, index) =>
+          index === variantIndex
+            ? {
+              ...variant,
+              images: [...variant.images, ...newImages].map(
+                (image, imageIndex) => ({
+                  ...image,
+                  is_primary:
+                    variant.images.length === 0 && imageIndex === 0
+                      ? true
+                      : image.is_primary,
+                })
+              ),
+            }
+            : variant
+        )
+      );
+    }
+
+    e.target.value = "";
+  }
+  function removeImage(variantIndex, imageIndex) {
+    const updateImages = (images) => {
+      const updated = images.filter((_, i) => i !== imageIndex);
+
+      // إذا حذفنا الصورة الرئيسية، تصبح أول صورة هي الرئيسية
+      if (images[imageIndex]?.is_primary && updated.length > 0) {
+        updated[0].is_primary = true;
+      }
+
+      return updated;
+    };
+
+    if (formData.product_type === "accessory") {
+      setAccessoryVariant((prev) => ({
+        ...prev,
+        images: updateImages(prev.images),
+      }));
+    } else {
+      setSelectedVariants((prev) =>
+        prev.map((variant, i) =>
+          i === variantIndex
+            ? { ...variant, images: updateImages(variant.images) }
+            : variant
+        )
+      );
+    }
+  }
+
+  function setPrimaryImage(variantIndex, imageIndex) {
+    const updateImages = (images) =>
+      images.map((image, i) => ({
+        ...image,
+        is_primary: i === imageIndex,
+      }));
+
+    if (formData.product_type === "accessory") {
+      setAccessoryVariant((prev) => ({
+        ...prev,
+        images: updateImages(prev.images),
+      }));
+    } else {
+      setSelectedVariants((prev) =>
+        prev.map((variant, i) =>
+          i === variantIndex
+            ? { ...variant, images: updateImages(variant.images) }
+            : variant
+        )
+      );
+    }
+  }
+  function validateProductVariants() {
+    if (formData.product_type === "handbag") {
+      if (selectedVariants.length === 0) {
+        return "Please add at least one color.";
+      }
+
+      const selectedColorIds = selectedVariants.map(
+        (variant) => variant.colorId
+      );
+
+      if (selectedColorIds.some((id) => !id)) {
+        return "Please select a color for every variant.";
+      }
+
+      if (new Set(selectedColorIds).size !== selectedColorIds.length) {
+        return "You cannot select the same color twice.";
+      }
+
+      for (const variant of selectedVariants) {
+        if (
+          variant.stock === "" ||
+          !Number.isInteger(Number(variant.stock)) ||
+          Number(variant.stock) < 0
+        ) {
+          return "Please enter a valid stock quantity for every color.";
+        }
+
+        if (variant.images.length === 0) {
+          return "Please add at least one image for every color.";
+        }
+
+        if (variant.images.filter((image) => image.is_primary).length !== 1) {
+          return "Each color must have exactly one main image.";
+        }
+      }
+    }
+
+    if (formData.product_type === "accessory") {
+      if (
+        accessoryVariant.stock === "" ||
+        !Number.isInteger(Number(accessoryVariant.stock)) ||
+        Number(accessoryVariant.stock) < 0
+      ) {
+        return "Please enter a valid accessory stock quantity.";
+      }
+
+      if (accessoryVariant.images.length === 0) {
+        return "Please add at least one accessory image.";
+      }
+
+      if (
+        accessoryVariant.images.filter((image) => image.is_primary).length !== 1
+      ) {
+        return "Please select exactly one main accessory image.";
+      }
+    }
+
+    return null;
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
 
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-medium text-[#766C51]">
@@ -16,10 +246,370 @@ function AddProduct({ onClose, onSuccess }) {
           </button>
         </div>
 
-        <p className="text-sm text-[#999486]">
-          Product form will be added here.
-        </p>
+        <form className="space-y-5">
 
+          <div>
+            <label className="mb-2 block text-sm text-[#766C51]">
+              Product Name *
+            </label>
+            <input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              required
+              className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+              placeholder="Enter product name"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm text-[#766C51]">
+              Product Type *
+            </label>
+            <select
+              name="product_type"
+              value={formData.product_type}
+              onChange={handleChange}
+              className="w-full rounded-xl border border-[#EDEFE3] bg-white p-3 outline-none focus:border-[#A5A77D]"
+            >
+              <option value="handbag">Handbag</option>
+              <option value="accessory">Accessory</option>
+            </select>
+          </div>
+          {formData.product_type === "handbag" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-[#766C51]">
+                  Product Colors & Stock
+                </label>
+
+                <button
+                  type="button"
+                  onClick={addVariant}
+                  className="rounded-lg bg-[#EDEFE3] px-4 py-2 text-sm text-[#766C51] hover:bg-[#A5A77D]/20"
+                >
+                  + Add Color
+                </button>
+              </div>
+
+              {selectedVariants.map((variant, index) => (
+                <div
+                  key={index}
+                  className="grid grid-cols-1 gap-3 rounded-xl border border-[#EDEFE3] p-4 sm:grid-cols-3"
+                >
+                  <select
+                    value={variant.colorId}
+                    onChange={(e) =>
+                      updateVariant(index, "colorId", e.target.value)
+                    }
+                    disabled={colorsLoading}
+                    className="rounded-lg border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                  >
+                    <option value="">
+                      {colorsLoading ? "Loading colors..." : "Select color"}
+                    </option>
+
+                    {colors.map((color) => (
+                      <option
+                        key={color.id}
+                        value={color.id}
+                        disabled={selectedVariants.some(
+                          (item, i) =>
+                            i !== index && item.colorId === String(color.id)
+                        )}
+                      >
+                        {color.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={variant.stock}
+                    onChange={(e) =>
+                      updateVariant(index, "stock", e.target.value)
+                    }
+                    placeholder="Stock quantity"
+                    className="rounded-lg border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                  />
+                  <div className="space-y-3 sm:col-span-3">
+                    <label className="block text-sm font-medium text-[#766C51]">
+                      Color Images
+                    </label>
+
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={(e) => handleImageChange(e, index)}
+                      className="w-full rounded-xl border border-[#EDEFE3] p-3 text-sm"
+                    />
+
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                      {variant.images.map((image, imageIndex) => (
+                        <div
+                          key={imageIndex}
+                          className="space-y-2 rounded-xl border border-[#EDEFE3] p-2"
+                        >
+                          <img
+                            src={URL.createObjectURL(image.file)}
+                            alt={`Color image ${imageIndex + 1}`}
+                            className="h-32 w-full rounded-lg object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => setPrimaryImage(index, imageIndex)}
+                            className={`w-full rounded-lg px-2 py-2 text-xs ${image.is_primary
+                              ? "bg-[#A5A77D] text-white"
+                              : "bg-[#EDEFE3] text-[#766C51]"
+                              }`}
+                          >
+                            {image.is_primary ? "Main Image ✓" : "Set as Main"}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => removeImage(index, imageIndex)}
+                            className="w-full rounded-lg bg-red-50 px-2 py-2 text-xs text-red-600"
+                          >
+                            Remove Image
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeVariant(index)}
+                    className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 hover:bg-red-100"
+                  >
+                    Remove Color
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {formData.product_type === "accessory" && (
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-[#766C51]">
+                Stock Quantity
+              </label>
+
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={accessoryVariant.stock}
+                onChange={(e) =>
+                  setAccessoryVariant((prev) => ({
+                    ...prev,
+                    stock: e.target.value,
+                  }))
+                }
+                placeholder="Enter stock quantity"
+                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+              />
+              <div className="space-y-3">
+                <label className="block text-sm font-medium text-[#766C51]">
+                  Accessory Images
+                </label>
+
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={(e) => handleImageChange(e)}
+                  className="w-full rounded-xl border border-[#EDEFE3] p-3 text-sm"
+                />
+
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  {accessoryVariant.images.map((image, index) => (
+                    <div
+                      key={index}
+                      className="space-y-2 rounded-xl border border-[#EDEFE3] p-2"
+                    >
+                      <img
+                        src={URL.createObjectURL(image.file)}
+                        alt={`Accessory ${index + 1}`}
+                        className="h-32 w-full rounded-lg object-cover"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setPrimaryImage(null, index)}
+                        className={`w-full rounded-lg px-2 py-2 text-xs ${image.is_primary
+                          ? "bg-[#A5A77D] text-white"
+                          : "bg-[#EDEFE3] text-[#766C51]"
+                          }`}
+                      >
+                        {image.is_primary ? "Main Image ✓" : "Set as Main"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => removeImage(null, index)}
+                        className="w-full rounded-lg bg-red-50 px-2 py-2 text-xs text-red-600"
+                      >
+                        Remove Image
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          <div>
+            <label className="mb-2 block text-sm text-[#766C51]">
+              Collection
+            </label>
+
+            <select
+              name="collection_id"
+              value={formData.collection_id}
+              onChange={handleChange}
+              disabled={collectionsLoading}
+              className="w-full rounded-xl border border-[#EDEFE3] bg-white p-3 outline-none focus:border-[#A5A77D]"
+            >
+              <option value="">
+                {collectionsLoading
+                  ? "Loading collections..."
+                  : "Select a collection (optional)"}
+              </option>
+
+              {collections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm text-[#766C51]">
+                Selling Price (USD) *
+              </label>
+              <input
+                type="number"
+                name="price"
+                value={formData.price}
+                onChange={handleChange}
+                min="0"
+                step="0.01"
+                required
+                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                placeholder="0.00"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-[#766C51]">
+                Cost Price (USD) *
+              </label>
+              <input
+                type="number"
+                name="cost_price"
+                value={formData.cost_price}
+                onChange={handleChange}
+                min="0"
+                step="0.01"
+                required
+                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm text-[#766C51]">
+              Description
+            </label>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows="3"
+              className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+              placeholder="Enter product description"
+            />
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm text-[#766C51]">
+                Material
+              </label>
+              <input
+                type="text"
+                name="material"
+                value={formData.material}
+                onChange={handleChange}
+                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                placeholder="e.g. Genuine Leather"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-[#766C51]">
+                Dimensions
+              </label>
+              <input
+                type="text"
+                name="dimensions"
+                value={formData.dimensions}
+                onChange={handleChange}
+                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                placeholder="e.g. 25 x 18 x 10 cm"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-6">
+            <label className="flex items-center gap-2 text-sm text-[#766C51]">
+              <input
+                type="checkbox"
+                name="is_featured"
+                checked={formData.is_featured}
+                onChange={handleChange}
+                className="accent-[#A5A77D]"
+              />
+              Featured Product
+            </label>
+
+            <label className="flex items-center gap-2 text-sm text-[#766C51]">
+              <input
+                type="checkbox"
+                name="is_active"
+                checked={formData.is_active}
+                onChange={handleChange}
+                className="accent-[#A5A77D]"
+              />
+              Active Product
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-3 border-t border-[#EDEFE3] pt-5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-[#EDEFE3] px-5 py-3 text-sm text-[#766C51]"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              disabled
+              className="cursor-not-allowed rounded-xl bg-[#A5A77D] px-6 py-3 text-sm text-white opacity-60"
+            >
+              Save Product
+            </button>
+          </div>
+
+        </form>
       </div>
     </div>
   );
