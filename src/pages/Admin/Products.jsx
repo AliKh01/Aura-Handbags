@@ -8,7 +8,7 @@ import {
   Plus,
 } from "lucide-react";
 
-import { getProducts } from "../../services/productService";
+import { getAdminProducts } from "../../services/productService";
 import AddProduct from "./AddProduct";
 function Products() {
   const [products, setProducts] = useState([]);
@@ -23,7 +23,7 @@ function Products() {
       setLoading(true);
       setError("");
 
-      const data = await getProducts();
+      const data = await getAdminProducts();
       setProducts(data);
     } catch (err) {
       console.error("Products error:", err);

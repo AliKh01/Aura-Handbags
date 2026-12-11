@@ -59,8 +59,16 @@ function formatProduct(product) {
     };
   });
 
+  // Get the main product image
+  const productImage =
+    variants.flatMap((variant) => variant.images)
+      .find((image) => image.is_primary)?.image_url ||
+    variants[0]?.images[0]?.image_url ||
+    "/images/product-1.jpeg";
+
   return {
     ...product,
+    image: productImage,
     collection: product.collections?.name || "",
     variants,
 

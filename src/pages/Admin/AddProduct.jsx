@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getCollections, getColors } from "../../services/productService";
+import { getCollections, getColors, validateProductImage, saveProductWithVariants } from "../../services/productService"
 function AddProduct({ onClose, onSuccess }) {
   const [formData, setFormData] = useState({
     name: "",
@@ -8,7 +8,9 @@ function AddProduct({ onClose, onSuccess }) {
     price: "",
     cost_price: "",
     material: "",
-    dimensions: "",
+    length: "",
+    height: "",
+    width: "",
     collection_id: "",
     is_featured: false,
     is_active: true,
@@ -22,7 +24,8 @@ function AddProduct({ onClose, onSuccess }) {
     stock: "",
     images: [],
   });
-
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("")
   useEffect(() => {
     async function fetchCollections() {
       try {
@@ -37,7 +40,7 @@ function AddProduct({ onClose, onSuccess }) {
         console.error("Collections error:", error);
       } finally {
         setCollectionsLoading(false);
-        setColorsLoading(false);
+        setColorsLoading(false)
       }
     }
 
@@ -50,7 +53,6 @@ function AddProduct({ onClose, onSuccess }) {
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
-
   }
   function addVariant() {
     setSelectedVariants((prev) => [
@@ -171,6 +173,14 @@ function AddProduct({ onClose, onSuccess }) {
     }
   }
   function validateProductVariants() {
+    const allImages =
+      formData.product_type === "handbag"
+        ? selectedVariants.flatMap((variant) => variant.images)
+        : accessoryVariant.images;
+
+    for (const image of allImages) {
+      validateProductImage(image.file);
+    }
     if (formData.product_type === "handbag") {
       if (selectedVariants.length === 0) {
         return "Please add at least one color.";
@@ -229,6 +239,79 @@ function AddProduct({ onClose, onSuccess }) {
 
     return null;
   }
+  async function handleSaveProduct(e) {
+    e.preventDefault();
+    setSaveError("");
+    if (
+      formData.material === "Other" &&
+      !formData.customMaterial?.trim()
+    ) {
+      setSaveError("Please enter the custom material type.");
+      return;
+    }
+    const validationError = validateProductVariants();
+    console.log("", validationError)
+    if (validationError) {
+      setSaveError(validationError);
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+
+      const variants =
+        formData.product_type === "handbag"
+          ? selectedVariants.map((variant) => ({
+            colorId: Number(variant.colorId),
+            stock: Number(variant.stock),
+            images: variant.images,
+          }))
+          : [
+            {
+              colorId: null,
+              stock: Number(accessoryVariant.stock),
+              images: accessoryVariant.images,
+            },
+          ];
+
+      const hasDimensions =
+        formData.length !== "" ||
+        formData.height !== "" ||
+        formData.width !== "";
+
+      const hasAllDimensions =
+        formData.length !== "" &&
+        formData.height !== "" &&
+        formData.width !== "";
+
+      if (hasDimensions && !hasAllDimensions) {
+        setSaveError("Please enter all three dimensions or leave them empty.");
+        return;
+      }
+
+      const productData = {
+        ...formData,
+
+        material:
+          formData.material === "Other"
+            ? formData.customMaterial.trim()
+            : formData.material,
+
+        dimensions: hasDimensions
+          ? `${formData.length} x ${formData.height} x ${formData.width} cm`
+          : "",
+      };
+
+      await saveProductWithVariants(productData, variants);
+
+      onSuccess();
+    } catch (error) {
+      console.error("Save product error:", error);
+      setSaveError(error.message || "Failed to save product.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -246,7 +329,7 @@ function AddProduct({ onClose, onSuccess }) {
           </button>
         </div>
 
-        <form className="space-y-5">
+        <form onSubmit={handleSaveProduct} className="space-y-5">
 
           <div>
             <label className="mb-2 block text-sm text-[#766C51]">
@@ -542,28 +625,83 @@ function AddProduct({ onClose, onSuccess }) {
               <label className="mb-2 block text-sm text-[#766C51]">
                 Material
               </label>
-              <input
-                type="text"
+
+              <select
                 name="material"
                 value={formData.material}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
-                placeholder="e.g. Genuine Leather"
-              />
+                className="w-full rounded-xl border border-[#EDEFE3] bg-white p-3 outline-none focus:border-[#A5A77D]"
+              >
+                <option value="">Select Material</option>
+                <option value="Full-Grain Leather">Full-Grain Leather</option>
+                <option value="Top-Grain Leather">Top-Grain Leather</option>
+                <option value="Genuine Leather">Genuine Leather</option>
+                <option value="Split Leather">Split Leather</option>
+                <option value="Suede Leather">Suede Leather</option>
+                <option value="Nubuck Leather">Nubuck Leather</option>
+                <option value="Patent Leather">Patent Leather</option>
+                <option value="PU Leather">PU Leather</option>
+                <option value="PVC Leather">PVC Leather</option>
+                <option value="Vegan Leather">Vegan Leather</option>
+                <option value="Faux Leather">Faux Leather</option>
+                <option value="Canvas">Canvas</option>
+                <option value="Nylon">Nylon</option>
+                <option value="Polyester">Polyester</option>
+                <option value="Denim">Denim</option>
+                <option value="Other">Other</option>
+              </select>
+
+              {formData.material === "Other" && (
+                <input
+                  type="text"
+                  name="customMaterial"
+                  value={formData.customMaterial || ""}
+                  onChange={handleChange}
+                  className="mt-3 w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                  placeholder="Enter material type..."
+                />
+              )}
             </div>
 
             <div>
               <label className="mb-2 block text-sm text-[#766C51]">
-                Dimensions
+                Dimensions (cm)
               </label>
-              <input
-                type="text"
-                name="dimensions"
-                value={formData.dimensions}
-                onChange={handleChange}
-                className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
-                placeholder="e.g. 25 x 18 x 10 cm"
-              />
+
+              <div className="grid grid-cols-3 gap-3">
+                <input
+                  type="number"
+                  name="length"
+                  value={formData.length}
+                  onChange={handleChange}
+                  min="0"
+                  step="any"
+                  className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                  placeholder="Length"
+                />
+
+                <input
+                  type="number"
+                  name="height"
+                  value={formData.height}
+                  onChange={handleChange}
+                  min="0"
+                  step="any"
+                  className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                  placeholder="Height"
+                />
+
+                <input
+                  type="number"
+                  name="width"
+                  value={formData.width}
+                  onChange={handleChange}
+                  min="0"
+                  step="any"
+                  className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
+                  placeholder="Width"
+                />
+              </div>
             </div>
           </div>
 
@@ -601,11 +739,11 @@ function AddProduct({ onClose, onSuccess }) {
             </button>
 
             <button
-              type="button"
-              disabled
-              className="cursor-not-allowed rounded-xl bg-[#A5A77D] px-6 py-3 text-sm text-white opacity-60"
+              type="submit"
+              disabled={isSaving}
+              className="rounded-xl bg-[#A5A77D] px-6 py-3 text-sm text-white hover:bg-[#92956D] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Product
+              {isSaving ? "Saving..." : "Save Product"}
             </button>
           </div>
 
