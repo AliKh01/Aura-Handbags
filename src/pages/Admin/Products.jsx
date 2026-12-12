@@ -6,6 +6,7 @@ import {
   Layers,
   RefreshCw,
   Plus,
+  Pencil
 } from "lucide-react";
 
 import { getAdminProducts } from "../../services/productService";
@@ -17,7 +18,7 @@ function Products() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [showAddProduct, setShowAddProduct] = useState(false);
-
+  const [selectedProduct, setSelectedProduct] = useState(null);
   async function fetchProducts() {
     try {
       setLoading(true);
@@ -232,6 +233,7 @@ function Products() {
                   <th className="px-6 py-4 font-medium">Price</th>
                   <th className="px-6 py-4 font-medium">Stock</th>
                   <th className="px-6 py-4 font-medium">Status</th>
+                  <th className="px-6 py-4 font-medium">Actions</th>
                 </tr>
               </thead>
 
@@ -296,6 +298,10 @@ function Products() {
                             ? "In Stock"
                             : "Out of Stock"}
                         </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <button onClick={() => setSelectedProduct(product)} className="flex items-center gap-2 rounded-lg border border-[#EDEFE3] px-3 py-2 text-sm text-[#766C51] transition hover:bg-[#EDEFE3]"><Pencil size={15} />
+                          Edit</button>
                       </td>
                     </tr>
                   );

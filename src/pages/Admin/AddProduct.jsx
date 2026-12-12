@@ -1,6 +1,21 @@
 import { useState, useEffect } from "react";
 import { getCollections, getColors, validateProductImage, saveProductWithVariants } from "../../services/productService"
 function AddProduct({ onClose, onSuccess }) {
+  const accessoryOptions = [
+    "Gold-tone chain strap",
+    "Short strap",
+    "Adjustable genuine leather strap",
+    "Long strap",
+    "Extra Shoulder Strap",
+    "Small Wallet",
+    "Coin Purse",
+    "Keychain",
+    "Bag Charm",
+    "Dust Bag",
+    "Cosmetic Pouch",
+    "Card Holder",
+    "Other"
+  ]
   const [formData, setFormData] = useState({
     name: "",
     product_type: "handbag",
@@ -20,6 +35,8 @@ function AddProduct({ onClose, onSuccess }) {
   const [colors, setColors] = useState([]);
   const [colorsLoading, setColorsLoading] = useState(true);
   const [selectedVariants, setSelectedVariants] = useState([]);
+  const [includeAccessories, setIncludeAccessories] = useState([]);
+  const [customAccessories, setCustomAccessories] = useState([""]);
   const [accessoryVariant, setAccessoryVariant] = useState({
     stock: "",
     images: [],
@@ -53,6 +70,15 @@ function AddProduct({ onClose, onSuccess }) {
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
+  }
+  function handleIncludeAccessoryChange(option) {
+    setIncludeAccessories((prev) => {
+      const isSelected = prev.includes(option);
+      if (isSelected && option === "Other") {
+        setCustomAccessories([""]);
+      }
+      return isSelected ? prev.filter((item) => item !== option) : [...prev, option];
+    });
   }
   function addVariant() {
     setSelectedVariants((prev) => [
@@ -474,6 +500,34 @@ function AddProduct({ onClose, onSuccess }) {
                   </button>
                 </div>
               ))}
+            </div>
+          )}
+          {formData.product_type === "handbag" && (
+            <div className="space-y-3 rounded-lg border border-gray-200 p-4">
+              <h3 className="font-semibold text-gray-800">Included Accessories</h3>
+              <p className="text-sm text-gray-500">Select the accessories Included with this handbag</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {accessoryOptions.map((option) => (
+                  <label key={option} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={includeAccessories.includes(option)} onChange={() => handleIncludeAccessoryChange(option)} className="h-4 w-4 accent-[#A5A77D]" />
+                    {option}
+                  </label>
+                ))}
+              </div>
+              {includeAccessories.includes("Other") && (
+                <div className="space-y-2 border-t border-gray-200 pt-3">
+                  <label className="text-sm font-medium text-gray-700">Custom Accessories</label>
+                  {customAccessories.map((item, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <input type="text" value={item} onChange={(e) => setCustomAccessories((prev) => prev.map((value, i) => i === index ? e.target.value : value))} placeholder="Enter accessory name" className="w-full rounded-lg border border-gray-300 p-2 text-sm" />
+                      <button type="button" onClick={() => setCustomAccessories((prev) => prev.filter((_, i) => i !== index))} className="text-red-500 hover:text-red-800">Remove</button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => setCustomAccessories((prev) => [...prev, ""])} className="text-sm font-medium text-[#766C51] hover:underline">
+                    + Add another accessory
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {formData.product_type === "accessory" && (
