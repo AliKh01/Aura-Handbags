@@ -11,6 +11,7 @@ import {
 
 import { getAdminProducts } from "../../services/productService";
 import AddProduct from "./AddProduct";
+import EditProduct from "./EditProduct";
 function Products() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -318,6 +319,16 @@ function Products() {
           onClose={() => setShowAddProduct(false)}
           onSuccess={() => {
             setShowAddProduct(false);
+            fetchProducts();
+          }}
+        />
+      )}
+      {selectedProduct && (
+        <EditProduct
+          product={selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onSuccess={() => {
+            setSelectedProduct(null);
             fetchProducts();
           }}
         />
