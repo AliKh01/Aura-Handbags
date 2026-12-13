@@ -1,5 +1,5 @@
-import { useState } from "react";
-
+import { useState, useEffect } from "react";
+import { getColors } from "../../services/productService";
 function EditProduct({ product, onClose, onSuccess }) {
     const [formData, setFormData] = useState({
         name: product.name || "",
@@ -26,7 +26,22 @@ function EditProduct({ product, onClose, onSuccess }) {
             images: variant.images || [],
         })) || []
     );
-
+    const [colors, setColors] = useState([]);
+    const [colorsLoading, setColorsLoading] = useState(true);
+    const [newVariants, setNewVariants] = useState([]);
+    useEffect(() => {
+        async function loadColors() {
+            try {
+                const data = await getColors();
+                setColors(data);
+            } catch (error) {
+                console.error("Error Loading colors:", error);
+            } finally {
+                setColorsLoading(false);
+            }
+        }
+        loadColors();
+    }, []);
     function handleChange(e) {
         const { name, value, type, checked } = e.target;
 
@@ -113,7 +128,20 @@ function EditProduct({ product, onClose, onSuccess }) {
             )
         );
     }
-
+    const addNewVariant = (colorId) => {
+        const selectedColor = colors.find((color) => color.id === Number(colorId));
+        if (!selectedColor) return;
+        const alreadyExists = selectedVariants.some((variant) => variant.color_id === selectedColor.id) || newVariants.some((variant) => variant.color_id === selectedColor.id);
+        if (alreadyExists) return;
+        setNewVariants((prev) => [...prev, {
+            color_id: selectedColor.id,
+            color_name: selectedColor.name,
+            hex_code: selectedColor.hex_code,
+            stock: 0,
+            images: [],
+        }
+        ])
+    }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -175,6 +203,13 @@ function EditProduct({ product, onClose, onSuccess }) {
                     </div>
 
                     {/* Handbag Colors & Stock */}
+                    <div className="mb-4">
+                        <label className="block text-sm font-medium mb-2">Add New Color</label>
+                        <select value="" onChange={(e) => addNewVariant(e.target.value)} className="w-full border rounded-lg p-2">
+                            <option value="">{colorsLoading ? "Loading colors..." : "Select a color"}</option>
+                            {colors.filter((color) => !selectedVariants.some((variant) => variant.color_id === color.id)).map((color) => (<option key={color.id} value={color.id}>{color.name}</option>))}
+                        </select>
+                    </div>
                     {formData.product_type === "handbag" && (
                         <div className="space-y-4">
                             <label className="block text-sm font-medium text-[#766C51]">
@@ -277,7 +312,19 @@ function EditProduct({ product, onClose, onSuccess }) {
                             ))}
                         </div>
                     )}
-
+                    {newVariants.map((variant, index) => (
+                        <div key={variant.colorId} className="border rounded-xl p-4 mb-4">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="flex items-center gap-2">
+                                    <span className="w-5 h-5 rounded-full border" style={{ backgroundColor: variant.hex_code }} />
+                                    <h4 className="font-semibold">{variant.color_name}</h4>
+                                </div>
+                                <button type="button" onClick={() => setNewVariants((prev) => prev.filter((_, i) => i !== index))} className="text-red-500 text-sm">Remove</button>
+                            </div>
+                            <label className="block text-sm mb-1">Stock</label>
+                            <input type="number" min="0" value={variant.stock} onChange={(e) => selectedVariants((prev) => prev.map((item, i) => i === index ? { ...item, stock: Number(e.target.value) } : item))} className="w-full border rounded-lg p-2" />
+                        </div>
+                    ))}
                     {/* Accessory Stock & Images */}
                     {formData.product_type === "accessory" && (
                         <div className="space-y-3">
