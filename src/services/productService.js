@@ -16,6 +16,10 @@ const productSelect = `
     id,
     name
   ),
+  product_accessories (
+    id,
+    name
+  ),
   product_variants (
     id,
     stock,
@@ -70,6 +74,10 @@ function formatProduct(product) {
     ...product,
     image: productImage,
     collection: product.collections?.name || "",
+    accessories: (product.product_accessories || []).map((accessory) => ({
+      id: accessory.id,
+      name: accessory.name,
+    })),
     variants,
 
     // Accessories can have no colors

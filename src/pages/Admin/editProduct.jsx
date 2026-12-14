@@ -1,6 +1,22 @@
 import { useState, useEffect } from "react";
 import { getColors } from "../../services/productService";
+const accessoryOptions = [
+    "Gold-tone chain strap",
+    "Short strap",
+    "Adjustable genuine leather strap",
+    "Long strap",
+    "Extra Shoulder Strap",
+    "Small Wallet",
+    "Coin Purse",
+    "Keychain",
+    "Bag Charm",
+    "Dust Bag",
+    "Cosmetic Pouch",
+    "Card Holder",
+    "Other"
+]
 function EditProduct({ product, onClose, onSuccess }) {
+    console.log(JSON.stringify(product, null, 2));
     const [formData, setFormData] = useState({
         name: product.name || "",
         product_type: product.product_type || "handbag",
@@ -26,22 +42,27 @@ function EditProduct({ product, onClose, onSuccess }) {
             images: variant.images || [],
         })) || []
     );
+
     const [colors, setColors] = useState([]);
     const [colorsLoading, setColorsLoading] = useState(true);
     const [newVariants, setNewVariants] = useState([]);
+    const [includeAccessories, setIncludeAccessories] = useState([]);
+    const [customAccessories, setCustomAccessories] = useState([""]);
     useEffect(() => {
         async function loadColors() {
             try {
                 const data = await getColors();
                 setColors(data);
             } catch (error) {
-                console.error("Error Loading colors:", error);
+                console.error("Error loading colors:", error);
             } finally {
                 setColorsLoading(false);
             }
         }
+
         loadColors();
     }, []);
+
     function handleChange(e) {
         const { name, value, type, checked } = e.target;
 
@@ -128,19 +149,159 @@ function EditProduct({ product, onClose, onSuccess }) {
             )
         );
     }
-    const addNewVariant = (colorId) => {
-        const selectedColor = colors.find((color) => color.id === Number(colorId));
-        if (!selectedColor) return;
-        const alreadyExists = selectedVariants.some((variant) => variant.color_id === selectedColor.id) || newVariants.some((variant) => variant.color_id === selectedColor.id);
-        if (alreadyExists) return;
-        setNewVariants((prev) => [...prev, {
-            color_id: selectedColor.id,
-            color_name: selectedColor.name,
-            hex_code: selectedColor.hex_code,
-            stock: 0,
-            images: [],
+
+    // Add a new empty color card
+    function addNewVariant() {
+        const hasEmptyColor = newVariants.some(
+            (variant) => !variant.color_id
+        );
+
+        if (hasEmptyColor) {
+            alert("Please select a color first.");
+            return;
         }
-        ])
+
+        setNewVariants((prev) => [
+            ...prev,
+            {
+                color_id: "",
+                color_name: "",
+                hex_code: "#ffffff",
+                stock: 0,
+                images: [],
+            },
+        ]);
+    }
+
+    // Select color for a new card
+    function updateNewVariantColor(index, colorId) {
+        const selectedColor = colors.find(
+            (color) => color.id === Number(colorId)
+        );
+
+        if (!selectedColor) return;
+
+        const alreadyExists =
+            selectedVariants.some(
+                (variant) => Number(variant.color_id) === selectedColor.id
+            ) ||
+            newVariants.some(
+                (variant, i) =>
+                    i !== index &&
+                    Number(variant.color_id) === selectedColor.id
+            );
+
+        if (alreadyExists) {
+            alert("This color already exists.");
+            return;
+        }
+
+        setNewVariants((prev) =>
+            prev.map((variant, i) =>
+                i === index
+                    ? {
+                        ...variant,
+                        color_id: selectedColor.id,
+                        color_name: selectedColor.name,
+                        hex_code: selectedColor.hex_code,
+                    }
+                    : variant
+            )
+        );
+    }
+
+    // Update new color stock
+    function updateNewVariantStock(index, value) {
+        setNewVariants((prev) =>
+            prev.map((variant, i) =>
+                i === index
+                    ? { ...variant, stock: value }
+                    : variant
+            )
+        );
+    }
+
+    // Add images to a new color
+    function addNewVariantImages(index, e) {
+        const files = Array.from(e.target.files || []);
+
+        setNewVariants((prev) =>
+            prev.map((variant, i) => {
+                if (i !== index) return variant;
+
+                const newImages = files.map((file) => ({
+                    id: `${Date.now()}-${Math.random()}`,
+                    file,
+                    image_url: URL.createObjectURL(file),
+                    is_primary: false,
+                }));
+
+                const images = [...variant.images, ...newImages];
+
+                if (variant.images.length === 0 && images.length > 0) {
+                    images[0].is_primary = true;
+                }
+
+                return { ...variant, images };
+            })
+        );
+
+        e.target.value = "";
+    }
+
+    // Set primary image for a new color
+    function setNewVariantPrimary(index, imageId) {
+        setNewVariants((prev) =>
+            prev.map((variant, i) =>
+                i === index
+                    ? {
+                        ...variant,
+                        images: variant.images.map((image) => ({
+                            ...image,
+                            is_primary: image.id === imageId,
+                        })),
+                    }
+                    : variant
+            )
+        );
+    }
+
+    // Remove image from a new color
+    function removeNewVariantImage(index, imageId) {
+        setNewVariants((prev) =>
+            prev.map((variant, i) => {
+                if (i !== index) return variant;
+
+                const deletedImage = variant.images.find(
+                    (image) => image.id === imageId
+                );
+
+                let images = variant.images.filter(
+                    (image) => image.id !== imageId
+                );
+
+                if (deletedImage?.is_primary && images.length > 0) {
+                    images = images.map((image, imageIndex) => ({
+                        ...image,
+                        is_primary: imageIndex === 0,
+                    }));
+                }
+
+                return { ...variant, images };
+            })
+        );
+    }
+    function removeSelectedVariant(variantIndex) {
+        setSelectedVariants((prev) =>
+            prev.filter((_, index) => index !== variantIndex)
+        );
+    }
+    function handleIncludeAccessoryChange(option) {
+        setIncludeAccessories((prev) =>
+            prev.includes(option)
+                ? prev.filter((item) => item !== option)
+                : [...prev, option]
+        );
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -203,37 +364,50 @@ function EditProduct({ product, onClose, onSuccess }) {
                     </div>
 
                     {/* Handbag Colors & Stock */}
-                    <div className="mb-4">
-                        <label className="block text-sm font-medium mb-2">Add New Color</label>
-                        <select value="" onChange={(e) => addNewVariant(e.target.value)} className="w-full border rounded-lg p-2">
-                            <option value="">{colorsLoading ? "Loading colors..." : "Select a color"}</option>
-                            {colors.filter((color) => !selectedVariants.some((variant) => variant.color_id === color.id)).map((color) => (<option key={color.id} value={color.id}>{color.name}</option>))}
-                        </select>
-                    </div>
                     {formData.product_type === "handbag" && (
                         <div className="space-y-4">
-                            <label className="block text-sm font-medium text-[#766C51]">
-                                Product Colors & Stock
-                            </label>
 
-                            {selectedVariants.map((variant) => (
+                            <div className="flex items-center justify-between">
+                                <label className="block text-sm font-medium text-[#766C51]">
+                                    Product Colors & Stock
+                                </label>
+
+                                <button
+                                    type="button"
+                                    onClick={addNewVariant}
+                                    className="rounded-lg bg-[#A5A77D] px-4 py-2 text-sm text-white hover:bg-[#92956D]"
+                                >
+                                    + Add Color
+                                </button>
+                            </div>
+
+                            {/* Existing Colors */}
+                            {selectedVariants.map((variant, index) => (
                                 <div
                                     key={variant.id}
                                     className="grid grid-cols-1 gap-3 rounded-xl border border-[#EDEFE3] p-4 sm:grid-cols-3"
                                 >
-                                    {/* Color */}
-                                    <div className="flex items-center gap-3">
-                                        <div
-                                            className="h-8 w-8 shrink-0 rounded-full border border-gray-300"
-                                            style={{ backgroundColor: variant.hex_code }}
-                                        />
+                                    <div className="flex items-center justify-between gap-3 sm:col-span-3">
+                                        <div className="flex items-center gap-3">
+                                            <div
+                                                className="h-8 w-8 shrink-0 rounded-full border border-gray-300"
+                                                style={{ backgroundColor: variant.hex_code }}
+                                            />
 
-                                        <span className="text-sm font-medium text-[#766C51]">
-                                            {variant.color_name}
-                                        </span>
+                                            <span className="text-sm font-medium text-[#766C51]">
+                                                {variant.color_name}
+                                            </span>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => removeSelectedVariant(index)}
+                                            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 hover:bg-red-100"
+                                        >
+                                            Remove Color
+                                        </button>
                                     </div>
 
-                                    {/* Stock */}
                                     <input
                                         type="number"
                                         min="0"
@@ -250,7 +424,6 @@ function EditProduct({ product, onClose, onSuccess }) {
                                         className="rounded-lg border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
                                     />
 
-                                    {/* Images */}
                                     <div className="space-y-3 sm:col-span-3">
                                         <label className="block text-sm font-medium text-[#766C51]">
                                             Color Images
@@ -271,11 +444,7 @@ function EditProduct({ product, onClose, onSuccess }) {
                                                     className="space-y-2 rounded-xl border border-[#EDEFE3] p-2"
                                                 >
                                                     <img
-                                                        src={
-                                                            image.file
-                                                                ? image.image_url
-                                                                : image.image_url
-                                                        }
+                                                        src={image.image_url}
                                                         alt={`${variant.color_name} image`}
                                                         className="h-32 w-full rounded-lg object-cover"
                                                     />
@@ -310,21 +479,171 @@ function EditProduct({ product, onClose, onSuccess }) {
                                     </div>
                                 </div>
                             ))}
+
+                            {/* New Colors */}
+                            {newVariants.map((variant, index) => (
+                                <div
+                                    key={index}
+                                    className="space-y-4 rounded-xl border border-[#A5A77D] p-4"
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <span
+                                                className="h-7 w-7 rounded-full border"
+                                                style={{
+                                                    backgroundColor: variant.hex_code,
+                                                }}
+                                            />
+
+                                            <h4 className="font-semibold text-[#766C51]">
+                                                {variant.color_name || "New Color"}
+                                            </h4>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setNewVariants((prev) =>
+                                                    prev.filter((_, i) => i !== index)
+                                                )
+                                            }
+                                            className="text-sm text-red-500"
+                                        >
+                                            Remove Color
+                                        </button>
+                                    </div>
+
+                                    {/* Select Color */}
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-[#766C51]">
+                                            Select Color *
+                                        </label>
+
+                                        <select
+                                            value={variant.color_id}
+                                            onChange={(e) =>
+                                                updateNewVariantColor(index, e.target.value)
+                                            }
+                                            className="w-full rounded-lg border border-[#EDEFE3] bg-white p-3"><option value="">
+                                                {colorsLoading
+                                                    ? "Loading colors..."
+                                                    : "Select a color"}
+                                            </option>
+
+                                            {colors
+                                                .filter(
+                                                    (color) =>
+                                                        !selectedVariants.some(
+                                                            (item) =>
+                                                                Number(item.color_id) === color.id
+                                                        ) &&
+                                                        !newVariants.some(
+                                                            (item, i) =>
+                                                                i !== index &&
+                                                                Number(item.color_id) === color.id
+                                                        )
+                                                )
+                                                .map((color) => (
+                                                    <option
+                                                        key={color.id}
+                                                        value={color.id}
+                                                    >
+                                                        {color.name}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Stock and Images only after selecting color */}
+                                    {variant.color_id && (
+                                        <>
+                                            <div>
+                                                <label className="mb-2 block text-sm font-medium text-[#766C51]">
+                                                    Stock
+                                                </label>
+
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="1"
+                                                    value={variant.stock}
+                                                    onChange={(e) =>
+                                                        updateNewVariantStock(
+                                                            index,
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    className="w-full rounded-lg border border-[#EDEFE3] p-3"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="mb-2 block text-sm font-medium text-[#766C51]">
+                                                    Color Images *
+                                                </label>
+
+                                                <input
+                                                    type="file"
+                                                    accept="image/jpeg,image/png,image/webp"
+                                                    multiple
+                                                    onChange={(e) =>
+                                                        addNewVariantImages(index, e)
+                                                    }
+                                                    className="w-full rounded-xl border border-[#EDEFE3] p-3 text-sm"
+                                                />
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                                {variant.images.map((image) => (
+                                                    <div
+                                                        key={image.id}
+                                                        className="space-y-2 rounded-xl border border-[#EDEFE3] p-2"
+                                                    >
+                                                        <img
+                                                            src={image.image_url}
+                                                            alt={variant.color_name}
+                                                            className="h-32 w-full rounded-lg object-cover"
+                                                        />
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setNewVariantPrimary(
+                                                                    index,
+                                                                    image.id
+                                                                )
+                                                            }
+                                                            className={`w-full rounded-lg px-2 py-2 text-xs ${image.is_primary
+                                                                ? "bg-[#A5A77D] text-white"
+                                                                : "bg-[#EDEFE3] text-[#766C51]"
+                                                                }`}
+                                                        >
+                                                            {image.is_primary
+                                                                ? "Main Image ✓"
+                                                                : "Set as Main"}
+                                                        </button>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                removeNewVariantImage(
+                                                                    index,
+                                                                    image.id
+                                                                )
+                                                            }
+                                                            className="w-full rounded-lg bg-red-50 px-2 py-2 text-xs text-red-600"
+                                                        >
+                                                            Remove Image
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            ))}
                         </div>
                     )}
-                    {newVariants.map((variant, index) => (
-                        <div key={variant.colorId} className="border rounded-xl p-4 mb-4">
-                            <div className="flex items-center justify-between mb-3">
-                                <div className="flex items-center gap-2">
-                                    <span className="w-5 h-5 rounded-full border" style={{ backgroundColor: variant.hex_code }} />
-                                    <h4 className="font-semibold">{variant.color_name}</h4>
-                                </div>
-                                <button type="button" onClick={() => setNewVariants((prev) => prev.filter((_, i) => i !== index))} className="text-red-500 text-sm">Remove</button>
-                            </div>
-                            <label className="block text-sm mb-1">Stock</label>
-                            <input type="number" min="0" value={variant.stock} onChange={(e) => selectedVariants((prev) => prev.map((item, i) => i === index ? { ...item, stock: Number(e.target.value) } : item))} className="w-full border rounded-lg p-2" />
-                        </div>
-                    ))}
+
                     {/* Accessory Stock & Images */}
                     {formData.product_type === "accessory" && (
                         <div className="space-y-3">
@@ -463,7 +782,6 @@ function EditProduct({ product, onClose, onSuccess }) {
                             />
                         </div>
                     </div>
-
                     {/* Description */}
                     <div>
                         <label className="mb-2 block text-sm text-[#766C51]">
@@ -480,8 +798,10 @@ function EditProduct({ product, onClose, onSuccess }) {
                         />
                     </div>
 
-                    {/* Material & Dimensions */}
+                    {/* Material & Dimensions & Included Accessories */}
                     <div className="grid gap-5 sm:grid-cols-2">
+
+                        {/* Material */}
                         <div>
                             <label className="mb-2 block text-sm text-[#766C51]">
                                 Material
@@ -513,6 +833,7 @@ function EditProduct({ product, onClose, onSuccess }) {
                             </select>
                         </div>
 
+                        {/* Dimensions */}
                         <div>
                             <label className="mb-2 block text-sm text-[#766C51]">
                                 Dimensions (cm)
@@ -553,6 +874,89 @@ function EditProduct({ product, onClose, onSuccess }) {
                                 />
                             </div>
                         </div>
+
+                        {/* Included Accessories */}
+                        {formData.product_type === "handbag" && (
+                            <div className="space-y-4 rounded-xl border border-[#EDEFE3] p-5 sm:col-span-2">
+
+                                <div>
+                                    <h3 className="font-semibold text-[#766C51]">
+                                        Included Accessories
+                                    </h3>
+
+                                    <p className="mt-1 text-sm text-gray-500">
+                                        Select the accessories included with this handbag
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                    {accessoryOptions.map((option) => (
+                                        <label
+                                            key={option}
+                                            className="flex min-w-0 cursor-pointer items-center gap-2 text-sm text-gray-700"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={includeAccessories.includes(option)}
+                                                onChange={() => handleIncludeAccessoryChange(option)}
+                                                className="h-4 w-4 shrink-0 accent-[#A5A77D]"
+                                            />
+
+                                            <span>{option}</span>
+                                        </label>
+                                    ))}
+                                </div>
+
+                                {includeAccessories.includes("Other") && (
+                                    <div className="space-y-3 border-t border-[#EDEFE3] pt-4">
+
+                                        <label className="text-sm font-medium text-[#766C51]">
+                                            Custom Accessories
+                                        </label>
+
+                                        {customAccessories.map((item, index) => (
+                                            <div key={index} className="flex items-center gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={item}
+                                                    onChange={(e) =>
+                                                        setCustomAccessories((prev) =>
+                                                            prev.map((value, i) =>
+                                                                i === index ? e.target.value : value
+                                                            )
+                                                        )
+                                                    }
+                                                    placeholder="Enter accessory name"
+                                                    className="w-full rounded-lg border border-[#EDEFE3] p-3 text-sm outline-none focus:border-[#A5A77D]"
+                                                />
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setCustomAccessories((prev) =>
+                                                            prev.filter((_, i) => i !== index)
+                                                        )
+                                                    }
+                                                    className="shrink-0 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 hover:bg-red-100"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
+                                        ))}
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setCustomAccessories((prev) => [...prev, ""])
+                                            }
+                                            className="text-sm font-medium text-[#766C51] hover:underline"
+                                        >
+                                            + Add another accessory
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {/* Featured & Active */}
