@@ -144,6 +144,37 @@ export async function createProduct(productData) {
 
   return data;
 }
+export async function createProductAccessories(productId, accessories) {
+  if (!accessories || accessories.length === 0) return [];
+
+  const accessoriesData = accessories.map((name) => ({
+    product_id: productId,
+    name: name.trim(),
+  }));
+
+  const { data, error } = await supabase
+    .from("product_accessories")
+    .insert(accessoriesData)
+    .select();
+
+  if (error) throw error;
+
+  return data;
+}
+export async function updateProductAccessories(productId, accessories) {
+  // 1. Delete old accessories
+  const { error: deleteError } = await supabase
+    .from("product_accessories")
+    .delete()
+    .eq("product_id", productId);
+
+  if (deleteError) throw deleteError;
+
+  // 2. Add updated accessories
+  if (accessories.length > 0) {
+    await createProductAccessories(productId, accessories);
+  }
+}
 export async function getCollections() {
   const { data, error } = await supabase
     .from("collections")
@@ -273,6 +304,13 @@ export async function updateProductStock(productId, totalStock) {
   return data;
 }
 export async function deleteProductRecords(productId) {
+  // Delete product accessories
+  const { error: accessoriesError } = await supabase
+    .from("product_accessories")
+    .delete()
+    .eq("product_id", productId);
+
+  if (accessoriesError) throw accessoriesError;
   // 1. جلب Variants التابعة للمنتج
   const { data: variants, error: variantsError } = await supabase
     .from("product_variants")
@@ -309,7 +347,7 @@ export async function deleteProductRecords(productId) {
 
   if (deleteProductError) throw deleteProductError;
 }
-export async function saveProductWithVariants(productData, variants) {
+export async function saveProductWithVariants(productData, variants, accessories = []) {
   let productId = null;
   const uploadedPaths = [];
 
@@ -357,13 +395,19 @@ export async function saveProductWithVariants(productData, variants) {
         uploadedImages
       );
     }
+    // 4. Save product accessories
+    if (accessories.length > 0) {
+      await createProductAccessories(productId, accessories);
+    }
 
-    // 4. Update total product stock
+    // 5. Update total product stock
     await updateProductStock(productId, totalStock);
+
+
 
     return product;
   } catch (error) {
-    // 5. Try cleaning database records
+    // 6. Try cleaning database records
     if (productId !== null) {
       try {
         await deleteProductRecords(productId);
@@ -372,7 +416,7 @@ export async function saveProductWithVariants(productData, variants) {
       }
     }
 
-    // 6. Try cleaning uploaded files
+    // 7. Try cleaning uploaded files
     try {
       await deleteProductImages(uploadedPaths);
     } catch (cleanupError) {

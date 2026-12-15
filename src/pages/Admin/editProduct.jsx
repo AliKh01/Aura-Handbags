@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getColors } from "../../services/productService";
+import { getColors, updateProductAccessories } from "../../services/productService";
 const accessoryOptions = [
     "Gold-tone chain strap",
     "Short strap",
@@ -46,8 +46,18 @@ function EditProduct({ product, onClose, onSuccess }) {
     const [colors, setColors] = useState([]);
     const [colorsLoading, setColorsLoading] = useState(true);
     const [newVariants, setNewVariants] = useState([]);
-    const [includeAccessories, setIncludeAccessories] = useState([]);
-    const [customAccessories, setCustomAccessories] = useState([""]);
+    const savedAccessories = product.accessories || [];
+    const [includeAccessories, setIncludeAccessories] = useState(
+        savedAccessories
+            .map((item) => item.name)
+            .filter((name) => accessoryOptions.includes(name))
+    );
+
+    const [customAccessories, setCustomAccessories] = useState(
+        savedAccessories
+            .map((item) => item.name)
+            .filter((name) => !accessoryOptions.includes(name))
+    );
     useEffect(() => {
         async function loadColors() {
             try {
@@ -297,11 +307,40 @@ function EditProduct({ product, onClose, onSuccess }) {
         );
     }
     function handleIncludeAccessoryChange(option) {
+        if (option === "Other") {
+            if (customAccessories.length > 0) {
+                setCustomAccessories([]);
+            } else {
+                setCustomAccessories([""]);
+            }
+            return;
+        }
+
         setIncludeAccessories((prev) =>
             prev.includes(option)
                 ? prev.filter((item) => item !== option)
                 : [...prev, option]
         );
+    }
+    function getAccessoriesToSave() {
+        return [
+            ...includeAccessories.filter((item) => item !== "Other"),
+            ...customAccessories
+                .map((item) => item.trim())
+                .filter((item) => item !== ""),
+        ];
+    }
+    async function handleSaveChanges() {
+        try {
+            const accessories = getAccessoriesToSave();
+
+            await updateProductAccessories(product.id, accessories);
+
+            alert("Product accessories updated successfully!");
+        } catch (error) {
+            console.error("Error updating product accessories:", error);
+            alert("Failed to update product accessories.");
+        }
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -897,9 +936,13 @@ function EditProduct({ product, onClose, onSuccess }) {
                                         >
                                             <input
                                                 type="checkbox"
-                                                checked={includeAccessories.includes(option)}
                                                 onChange={() => handleIncludeAccessoryChange(option)}
                                                 className="h-4 w-4 shrink-0 accent-[#A5A77D]"
+                                                checked={
+                                                    option === "Other"
+                                                        ? customAccessories.length > 0
+                                                        : includeAccessories.includes(option)
+                                                }
                                             />
 
                                             <span>{option}</span>
@@ -907,7 +950,7 @@ function EditProduct({ product, onClose, onSuccess }) {
                                     ))}
                                 </div>
 
-                                {includeAccessories.includes("Other") && (
+                                {customAccessories.length > 0 && (
                                     <div className="space-y-3 border-t border-[#EDEFE3] pt-4">
 
                                         <label className="text-sm font-medium text-[#766C51]">
@@ -996,6 +1039,7 @@ function EditProduct({ product, onClose, onSuccess }) {
 
                         <button
                             type="button"
+                            onClick={handleSaveChanges}
                             className="rounded-xl bg-[#A5A77D] px-6 py-3 text-sm text-white hover:bg-[#92956D]"
                         >
                             Save Changes

@@ -327,8 +327,13 @@ function AddProduct({ onClose, onSuccess }) {
           ? `${formData.length} x ${formData.height} x ${formData.width} cm`
           : "",
       };
-
-      await saveProductWithVariants(productData, variants);
+      const accessories = [
+        ...includeAccessories.filter((item) => item !== "Other"),
+        ...customAccessories
+          .map((item) => item.trim())
+          .filter((item) => item !== ""),
+      ];
+      await saveProductWithVariants(productData, variants, accessories);
 
       onSuccess();
     } catch (error) {
