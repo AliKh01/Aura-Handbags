@@ -6,12 +6,14 @@ import {
   Layers,
   RefreshCw,
   Plus,
-  Pencil
+  Pencil,
+  Trash2
 } from "lucide-react";
 
-import { getAdminProducts } from "../../services/productService";
+import toast from "react-hot-toast";
+import { getAdminProducts, deleteProductRecords } from "../../services/productService";
 import AddProduct from "./AddProduct";
-import EditProduct from "./EditProduct";
+import EditProduct from "./editProduct";
 function Products() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,6 +22,28 @@ function Products() {
   const [activeFilter, setActiveFilter] = useState("all");
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
+  async function handleDeleteProduct(product) {
+    if (deletingId !== null) return;
+
+    const confirmed = window.confirm(
+      `Delete "${product.name}" permanently? This will also delete its colors, images and accessories.`
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(product.id);
+      await deleteProductRecords(product.id);
+      toast.success(`"${product.name}" deleted.`);
+      await fetchProducts();
+    } catch (err) {
+      console.error("Delete product error:", err);
+      toast.error("Unable to delete this product. Please try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
   async function fetchProducts() {
     try {
       setLoading(true);
@@ -301,8 +325,18 @@ function Products() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <button onClick={() => setSelectedProduct(product)} className="flex items-center gap-2 rounded-lg border border-[#EDEFE3] px-3 py-2 text-sm text-[#766C51] transition hover:bg-[#EDEFE3]"><Pencil size={15} />
-                          Edit</button>
+                        <div className="flex items-center gap-2">
+                          <button onClick={() => setSelectedProduct(product)} className="flex items-center gap-2 rounded-lg border border-[#EDEFE3] px-3 py-2 text-sm text-[#766C51] transition hover:bg-[#EDEFE3]"><Pencil size={15} />
+                            Edit</button>
+                          <button
+                            onClick={() => handleDeleteProduct(product)}
+                            disabled={deletingId !== null}
+                            className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                          >
+                            <Trash2 size={15} />
+                            {deletingId === product.id ? "Deleting..." : "Delete"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

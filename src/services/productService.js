@@ -1,12 +1,14 @@
 import { supabase } from "../lib/supabase";
 
-const productSelect = `
+// Public select: never expose cost_price to visitors.
+// Admin select adds it back for the dashboard / edit form.
+function buildProductSelect(includeCostPrice) {
+  return `
   id,
   name,
   product_type,
   description,
-  price,
-  cost_price,
+  price,${includeCostPrice ? "\n  cost_price," : ""}
   material,
   dimensions,
   collection_id,
@@ -37,6 +39,10 @@ const productSelect = `
     )
   )
 `;
+}
+
+const productSelect = buildProductSelect(false);
+const adminProductSelect = buildProductSelect(true);
 
 function formatProduct(product) {
   const variants = (product.product_variants || []).map((variant) => {
@@ -100,10 +106,24 @@ export async function getProducts() {
   return data.map(formatProduct);
 }
 
-export async function getAdminProducts() {
+export async function getFeaturedProducts(limit = 3) {
   const { data, error } = await supabase
     .from("products")
     .select(productSelect)
+    .eq("is_active", true)
+    .eq("is_featured", true)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+
+  return data.map(formatProduct);
+}
+
+export async function getAdminProducts() {
+  const { data, error } = await supabase
+    .from("products")
+    .select(adminProductSelect)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
@@ -343,8 +363,18 @@ export async function deleteProductRecords(productId) {
 
   const variantIds = variants.map((variant) => variant.id);
 
-  // 2. حذف سجلات الصور
+  // 2. جلب روابط الصور قبل حذف سجلاتها، لحذف الملفات من التخزين
+  let imageUrls = [];
   if (variantIds.length > 0) {
+    const { data: images, error: fetchImagesError } = await supabase
+      .from("variant_images")
+      .select("image_url")
+      .in("variant_id", variantIds);
+
+    if (fetchImagesError) throw fetchImagesError;
+
+    imageUrls = (images || []).map((image) => image.image_url);
+
     const { error: imagesError } = await supabase
       .from("variant_images")
       .delete()
@@ -368,6 +398,20 @@ export async function deleteProductRecords(productId) {
     .eq("id", productId);
 
   if (deleteProductError) throw deleteProductError;
+
+  // 5. حذف ملفات الصور من التخزين (best-effort: المنتج انحذف خلاص،
+  // ففشل التخزين ما لازم يبين كأن الحذف فشل)
+  const storagePaths = imageUrls
+    .map((url) => storagePathFromUrl(url))
+    .filter(Boolean);
+
+  if (storagePaths.length > 0) {
+    try {
+      await deleteProductImages(storagePaths);
+    } catch (storageError) {
+      console.error("Storage cleanup failed:", storageError);
+    }
+  }
 }
 export async function saveProductWithVariants(productData, variants, accessories = []) {
   let productId = null;

@@ -9,6 +9,7 @@ import Shop from "./pages/Shop/Shop";
 import ProductDetails from "./pages/ProductDetails/ProductDetails";
 import Cart from "./pages/Cart/Cart";
 import Checkout from "./pages/Checkout/Checkout";
+import NotFound from "./pages/NotFound/NotFound";
 
 import Admin from "./pages/Admin/Admin";
 import AdminDashboard from "./pages/Admin/AdminDashboard";
@@ -43,6 +44,7 @@ function App() {
             <Route path="/product/:id" element={<ProductDetails />} />
             <Route path="/cart" element={<Cart />} />
             <Route path="/checkout" element={<Checkout />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
 
           {/* Admin Login */}

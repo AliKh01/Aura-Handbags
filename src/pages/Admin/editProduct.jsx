@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getColors, updateProductWithVariants } from "../../services/productService";
+import { getColors, getCollections, updateProductWithVariants } from "../../services/productService";
 const accessoryOptions = [
     "Gold-tone chain strap",
     "Short strap",
@@ -44,6 +44,8 @@ function EditProduct({ product, onClose, onSuccess }) {
 
     const [colors, setColors] = useState([]);
     const [colorsLoading, setColorsLoading] = useState(true);
+    const [collections, setCollections] = useState([]);
+    const [collectionsLoading, setCollectionsLoading] = useState(true);
     const [newVariants, setNewVariants] = useState([]);
     const [removedVariantIds, setRemovedVariantIds] = useState([]);
     const [removedImages, setRemovedImages] = useState([]);
@@ -63,12 +65,17 @@ function EditProduct({ product, onClose, onSuccess }) {
     useEffect(() => {
         async function loadColors() {
             try {
-                const data = await getColors();
-                setColors(data);
+                const [colorsData, collectionsData] = await Promise.all([
+                    getColors(),
+                    getCollections(),
+                ]);
+                setColors(colorsData);
+                setCollections(collectionsData);
             } catch (error) {
-                console.error("Error loading colors:", error);
+                console.error("Error loading colors/collections:", error);
             } finally {
                 setColorsLoading(false);
+                setCollectionsLoading(false);
             }
         }
 
@@ -913,14 +920,25 @@ function EditProduct({ product, onClose, onSuccess }) {
                             Collection
                         </label>
 
-                        <input
-                            type="text"
+                        <select
                             name="collection_id"
                             value={formData.collection_id}
                             onChange={handleChange}
-                            placeholder="Collection ID"
-                            className="w-full rounded-xl border border-[#EDEFE3] p-3 outline-none focus:border-[#A5A77D]"
-                        />
+                            disabled={collectionsLoading}
+                            className="w-full rounded-xl border border-[#EDEFE3] bg-white p-3 outline-none focus:border-[#A5A77D]"
+                        >
+                            <option value="">
+                                {collectionsLoading
+                                    ? "Loading collections..."
+                                    : "No collection"}
+                            </option>
+
+                            {collections.map((collection) => (
+                                <option key={collection.id} value={collection.id}>
+                                    {collection.name}
+                                </option>
+                            ))}
+                        </select>
                     </div>
 
                     {/* Prices */}

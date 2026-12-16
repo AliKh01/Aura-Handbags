@@ -1,8 +1,10 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ShoppingBag, Search } from "lucide-react";
+import { useCart } from "../../context/CartContext";
 
 function Navbar() {
   const location = useLocation();
+  const { totalItems } = useCart();
 
   const navLinks = [
     { name: "Home", path: "/" },
@@ -53,8 +55,17 @@ function Navbar() {
             <Search size={20} strokeWidth={1.5} />
           </button>
 
-          <Link to="/cart" aria-label="Shopping cart">
+          <Link
+            to="/cart"
+            aria-label={`Shopping cart, ${totalItems} items`}
+            className="relative"
+          >
             <ShoppingBag size={21} strokeWidth={1.5} />
+            {totalItems > 0 && (
+              <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-aura-brown px-1 text-[11px] font-semibold leading-none text-white">
+                {totalItems}
+              </span>
+            )}
           </Link>
         </div>
 

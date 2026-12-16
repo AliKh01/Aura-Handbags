@@ -6,7 +6,9 @@ export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState(() => {
     try {
       const savedCart = localStorage.getItem("aura-cart");
-      return savedCart ? JSON.parse(savedCart) : [];
+      const items = savedCart ? JSON.parse(savedCart) : [];
+      // Never keep cost_price in the cart / localStorage
+      return items.map(({ cost_price, ...item }) => item);
     } catch {
       return [];
     }
@@ -50,10 +52,12 @@ export function CartProvider({ children }) {
       );
     }
 
+    const { cost_price, ...safeProduct } = product;
+
     return [
       ...prevItems,
       {
-        ...product,
+        ...safeProduct,
         image: selectedImages[0],
         images: selectedImages,
         selectedColor: color,

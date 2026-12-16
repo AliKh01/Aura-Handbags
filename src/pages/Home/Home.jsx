@@ -2,27 +2,39 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import products from "../../data/products.js";
-
-// اختيار 3 منتجات متاحة عشوائياً
-const getFeaturedBags = () => {
-  const availableProducts = products.filter(
-    (product) => product.stock > 0
-  );
-
-  return [...availableProducts]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 3);
-};
+import { getFeaturedProducts } from "../../services/productService.js";
 
 function Home() {
-  const [bags] = useState(getFeaturedBags);
+  const [bags, setBags] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [animating, setAnimating] = useState(false);
 
+  // Featured products from Supabase (is_featured + is_active)
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadFeatured() {
+      try {
+        const data = await getFeaturedProducts(3);
+        if (!cancelled) setBags(data);
+      } catch (error) {
+        console.error("Featured products error:", error);
+        if (!cancelled) setBags([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadFeatured();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const changeBag = (dir) => {
-    if (animating) return;
+    if (animating || bags.length < 2) return;
 
     setDirection(dir);
     setAnimating(true);
@@ -30,29 +42,29 @@ function Home() {
 
   // Finish card movement
   useEffect(() => {
-    if (!animating) return;
+    if (!animating || bags.length < 2) return;
 
     const timer = setTimeout(() => {
       setActiveIndex((prev) =>
-        (prev + 1) % bags.length
+        (prev + direction + bags.length) % bags.length
       );
 
       setAnimating(false);
     }, 650);
 
     return () => clearTimeout(timer);
-  }, [animating]);
+  }, [animating, bags.length, direction]);
 
   // Automatic movement every 2.5 seconds
   useEffect(() => {
-    if (animating) return;
+    if (animating || bags.length < 2) return;
 
     const timer = setTimeout(() => {
       changeBag(1);
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [activeIndex, animating]);
+  }, [activeIndex, animating, bags.length]);
 
   return (
     <section className="overflow-hidden bg-aura-cream">
@@ -92,6 +104,24 @@ function Home() {
 
           <div className="relative h-[440px] w-full max-w-[340px]">
 
+            {loading ? (
+              <div className="absolute inset-0 flex items-center justify-center rounded-sm bg-aura-sage text-sm text-aura-brown/70">
+                Loading collection...
+              </div>
+            ) : bags.length === 0 ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-sm bg-aura-sage px-6 text-center">
+                <p className="text-sm text-aura-brown/75">
+                  Our featured collection is coming soon.
+                </p>
+                <Link
+                  to="/shop"
+                  className="bg-aura-brown px-6 py-3 text-xs uppercase tracking-[0.2em] text-white transition hover:bg-aura-olive"
+                >
+                  Shop Collection
+                </Link>
+              </div>
+            ) : null}
+
             {bags.map((bag, index) => {
               const position =
                 (index - activeIndex + bags.length) %
@@ -117,12 +147,12 @@ function Home() {
                   to={`/product/${bag.id}`}
                   className="absolute inset-0 block overflow-hidden rounded-sm bg-aura-sage shadow-xl"
                   style={cardStyle}
-                  aria-label={`View handbag ${bag.id}`}
+                  aria-label={`View ${bag.name}`}
                   tabIndex={isTop && !animating ? 0 : -1}
                 >
                   <img
                     src={bag.image}
-                    alt={`AURA Handbag ${bag.id}`}
+                    alt={bag.name}
                     draggable="false"
                     className="h-full w-full select-none object-cover"
                   />
@@ -133,6 +163,7 @@ function Home() {
           </div>
 
           {/* Navigation Buttons */}
+          {bags.length > 1 && (
           <div className="mt-8 flex items-center gap-6">
             <button
               type="button"
@@ -155,6 +186,7 @@ function Home() {
             </button>
 
           </div>
+          )}
 
         </div>
       </div>
