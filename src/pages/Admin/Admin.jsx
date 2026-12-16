@@ -7,9 +7,10 @@ import {
   Users,
   Settings,
   Bell,
+  Home,
 } from "lucide-react";
 
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -76,6 +77,13 @@ function Admin() {
             );
           })}
         </nav>
+        <Link
+          to="/"
+          className="mx-4 mt-4 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-[#8D897B] transition hover:bg-[#F8F8F5] hover:text-[#766C51]"
+        >
+          <Home size={18} />
+          View Site / Home
+        </Link>
         <button
           onClick={handleLogout}
           className="mx-4 mt-4 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-red-500 transition hover:bg-red-50"

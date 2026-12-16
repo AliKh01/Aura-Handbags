@@ -1,5 +1,22 @@
 import { useState, useEffect } from "react";
-import { getColors, getCollections, updateProductWithVariants } from "../../services/productService";
+import { Link } from "react-router-dom";
+import { Home } from "lucide-react";
+import toast from "react-hot-toast";
+import { getColors, getCollections, updateProductWithVariants, validateProductImage } from "../../services/productService";
+
+// Keep only valid images; report each rejected file with a toast.
+function pickValidImages(files) {
+    const validFiles = [];
+    for (const file of files) {
+        try {
+            validateProductImage(file);
+            validFiles.push(file);
+        } catch (error) {
+            toast.error(`${file.name}: ${error.message}`);
+        }
+    }
+    return validFiles;
+}
 const accessoryOptions = [
     "Gold-tone chain strap",
     "Short strap",
@@ -102,7 +119,7 @@ function EditProduct({ product, onClose, onSuccess }) {
     }
 
     function addImages(variantId, e) {
-        const files = Array.from(e.target.files || []);
+        const files = pickValidImages(Array.from(e.target.files || []));
 
         const newImages = files.map((file) => ({
             id: `${Date.now()}-${Math.random()}`,
@@ -190,7 +207,7 @@ function EditProduct({ product, onClose, onSuccess }) {
         );
 
         if (hasEmptyColor) {
-            alert("Please select a color first.");
+            toast.error("Please select a color first.");
             return;
         }
 
@@ -225,7 +242,7 @@ function EditProduct({ product, onClose, onSuccess }) {
             );
 
         if (alreadyExists) {
-            alert("This color already exists.");
+            toast.error("This color already exists.");
             return;
         }
 
@@ -256,7 +273,7 @@ function EditProduct({ product, onClose, onSuccess }) {
 
     // Add images to a new color
     function addNewVariantImages(index, e) {
-        const files = Array.from(e.target.files || []);
+        const files = pickValidImages(Array.from(e.target.files || []));
 
         setNewVariants((prev) =>
             prev.map((variant, i) => {
@@ -444,7 +461,7 @@ function EditProduct({ product, onClose, onSuccess }) {
 
         const validationError = validateBeforeSave();
         if (validationError) {
-            alert(validationError);
+            toast.error(validationError);
             return;
         }
 
@@ -479,12 +496,12 @@ function EditProduct({ product, onClose, onSuccess }) {
                 accessories: getAccessoriesToSave(),
             });
 
-            alert("Product updated successfully!");
+            toast.success("Product updated successfully!");
             onSuccess?.();
             onClose();
         } catch (error) {
             console.error("Error updating product:", error);
-            alert(error.message || "Failed to update product.");
+            toast.error(error.message || "Failed to update product.");
         } finally {
             setIsSaving(false);
         }
@@ -504,13 +521,23 @@ function EditProduct({ product, onClose, onSuccess }) {
                         </p>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="text-2xl text-[#A5A77D] hover:text-[#766C51]"
-                    >
-                        ×
-                    </button>
+                    <div className="flex items-center gap-4">
+                        <Link
+                            to="/"
+                            className="flex items-center gap-2 rounded-lg border border-[#EDEFE3] px-3 py-2 text-sm text-[#766C51] transition hover:bg-[#EDEFE3]"
+                        >
+                            <Home size={15} />
+                            Home
+                        </Link>
+
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="text-2xl text-[#A5A77D] hover:text-[#766C51]"
+                        >
+                            ×
+                        </button>
+                    </div>
                 </div>
 
                 <form onSubmit={(e) => e.preventDefault()} className="space-y-5">

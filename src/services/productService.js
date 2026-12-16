@@ -237,6 +237,139 @@ export async function getColors() {
 
   return data;
 }
+
+// ---------- Collections CRUD (admin) ----------
+
+export async function createCollection(name) {
+  const { data, error } = await supabase
+    .from("collections")
+    .insert({ name: name.trim() })
+    .select("id, name")
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+export async function updateCollection(id, name) {
+  const { data, error } = await supabase
+    .from("collections")
+    .update({ name: name.trim() })
+    .eq("id", id)
+    .select("id, name")
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+// Product count per collection id, e.g. { 3: 5, 7: 2 }.
+export async function getCollectionProductCounts() {
+  const { data, error } = await supabase
+    .from("products")
+    .select("collection_id")
+    .not("collection_id", "is", null);
+
+  if (error) throw error;
+
+  const counts = {};
+  for (const row of data || []) {
+    counts[row.collection_id] = (counts[row.collection_id] || 0) + 1;
+  }
+  return counts;
+}
+
+export async function deleteCollection(id) {
+  // Block deletion while products still belong to this collection,
+  // so products never lose their collection silently.
+  const { count, error: countError } = await supabase
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("collection_id", id);
+
+  if (countError) throw countError;
+
+  if (count > 0) {
+    throw new Error(
+      `This collection has ${count} product${count === 1 ? "" : "s"}. Move them to another collection first.`
+    );
+  }
+
+  const { error } = await supabase
+    .from("collections")
+    .delete()
+    .eq("id", id);
+
+  if (error) throw error;
+}
+
+// ---------- Colors CRUD (admin) ----------
+
+export async function createColor({ name, hex_code }) {
+  const { data, error } = await supabase
+    .from("colors")
+    .insert({ name: name.trim(), hex_code })
+    .select("id, name, hex_code")
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+export async function updateColor(id, { name, hex_code }) {
+  const { data, error } = await supabase
+    .from("colors")
+    .update({ name: name.trim(), hex_code })
+    .eq("id", id)
+    .select("id, name, hex_code")
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+// Variant count per color id, e.g. { 2: 4, 9: 1 }.
+export async function getColorVariantCounts() {
+  const { data, error } = await supabase
+    .from("product_variants")
+    .select("color_id")
+    .not("color_id", "is", null);
+
+  if (error) throw error;
+
+  const counts = {};
+  for (const row of data || []) {
+    counts[row.color_id] = (counts[row.color_id] || 0) + 1;
+  }
+  return counts;
+}
+
+export async function deleteColor(id) {
+  // Block deletion while product variants still use this color.
+  const { count, error: countError } = await supabase
+    .from("product_variants")
+    .select("id", { count: "exact", head: true })
+    .eq("color_id", id);
+
+  if (countError) throw countError;
+
+  if (count > 0) {
+    throw new Error(
+      `This color is used by ${count} product variant${count === 1 ? "" : "s"}. Remove it from those products first.`
+    );
+  }
+
+  const { error } = await supabase
+    .from("colors")
+    .delete()
+    .eq("id", id);
+
+  if (error) throw error;
+}
 export function validateProductImage(file) {
   const allowedTypes = [
     "image/jpeg",

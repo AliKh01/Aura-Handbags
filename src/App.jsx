@@ -14,6 +14,8 @@ import NotFound from "./pages/NotFound/NotFound";
 import Admin from "./pages/Admin/Admin";
 import AdminDashboard from "./pages/Admin/AdminDashboard";
 import Products from "./pages/Admin/Products";
+import Collections from "./pages/Admin/Collections";
+import Colors from "./pages/Admin/Colors";
 import AdminLogin from "./pages/Admin/AdminLogin";
 import AdminProtectedRoute from "./components/admin/AdminProtectedRoute";
 
@@ -65,15 +67,9 @@ function App() {
                 element={<AdminSection title="Orders" />}
               />
 
-              <Route
-                path="collections"
-                element={<AdminSection title="Collections" />}
-              />
+              <Route path="collections" element={<Collections />} />
 
-              <Route
-                path="colors"
-                element={<AdminSection title="Colors" />}
-              />
+              <Route path="colors" element={<Colors />} />
 
               <Route
                 path="customers"

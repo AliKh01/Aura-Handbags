@@ -1,5 +1,20 @@
 import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import { getCollections, getColors, validateProductImage, saveProductWithVariants } from "../../services/productService"
+
+// Keep only valid images; report each rejected file with a toast.
+function pickValidImages(files) {
+  const validFiles = [];
+  for (const file of files) {
+    try {
+      validateProductImage(file);
+      validFiles.push(file);
+    } catch (error) {
+      toast.error(`${file.name}: ${error.message}`);
+    }
+  }
+  return validFiles;
+}
 function AddProduct({ onClose, onSuccess }) {
   const accessoryOptions = [
     "Gold-tone chain strap",
@@ -42,7 +57,6 @@ function AddProduct({ onClose, onSuccess }) {
     images: [],
   });
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState("")
   useEffect(() => {
     async function fetchCollections() {
       try {
@@ -107,10 +121,11 @@ function AddProduct({ onClose, onSuccess }) {
     );
   }
   function handleImageChange(e, variantIndex = null) {
-    const files = Array.from(e.target.files);
+    const files = pickValidImages(Array.from(e.target.files || []));
 
     const newImages = files.map((file) => ({
       file,
+      preview: URL.createObjectURL(file),
       is_primary: false,
     }));
 
@@ -149,6 +164,14 @@ function AddProduct({ onClose, onSuccess }) {
     e.target.value = "";
   }
   function removeImage(variantIndex, imageIndex) {
+    const currentImages =
+      formData.product_type === "accessory"
+        ? accessoryVariant.images
+        : selectedVariants[variantIndex]?.images || [];
+    if (currentImages[imageIndex]?.preview) {
+      URL.revokeObjectURL(currentImages[imageIndex].preview);
+    }
+
     const updateImages = (images) => {
       const updated = images.filter((_, i) => i !== imageIndex);
 
@@ -205,7 +228,11 @@ function AddProduct({ onClose, onSuccess }) {
         : accessoryVariant.images;
 
     for (const image of allImages) {
-      validateProductImage(image.file);
+      try {
+        validateProductImage(image.file);
+      } catch (error) {
+        return `${image.file.name}: ${error.message}`;
+      }
     }
     if (formData.product_type === "handbag") {
       if (selectedVariants.length === 0) {
@@ -267,18 +294,16 @@ function AddProduct({ onClose, onSuccess }) {
   }
   async function handleSaveProduct(e) {
     e.preventDefault();
-    setSaveError("");
     if (
       formData.material === "Other" &&
       !formData.customMaterial?.trim()
     ) {
-      setSaveError("Please enter the custom material type.");
+      toast.error("Please enter the custom material type.");
       return;
     }
     const validationError = validateProductVariants();
-    console.log("", validationError)
     if (validationError) {
-      setSaveError(validationError);
+      toast.error(validationError);
       return;
     }
 
@@ -311,7 +336,7 @@ function AddProduct({ onClose, onSuccess }) {
         formData.width !== "";
 
       if (hasDimensions && !hasAllDimensions) {
-        setSaveError("Please enter all three dimensions or leave them empty.");
+        toast.error("Please enter all three dimensions or leave them empty.");
         return;
       }
 
@@ -335,10 +360,11 @@ function AddProduct({ onClose, onSuccess }) {
       ];
       await saveProductWithVariants(productData, variants, accessories);
 
+      toast.success("Product added successfully!");
       onSuccess();
     } catch (error) {
       console.error("Save product error:", error);
-      setSaveError(error.message || "Failed to save product.");
+      toast.error(error.message || "Failed to save product.");
     } finally {
       setIsSaving(false);
     }
@@ -469,7 +495,7 @@ function AddProduct({ onClose, onSuccess }) {
                           className="space-y-2 rounded-xl border border-[#EDEFE3] p-2"
                         >
                           <img
-                            src={URL.createObjectURL(image.file)}
+                            src={image.preview}
                             alt={`Color image ${imageIndex + 1}`}
                             className="h-32 w-full rounded-lg object-cover"
                           />
@@ -575,7 +601,7 @@ function AddProduct({ onClose, onSuccess }) {
                       className="space-y-2 rounded-xl border border-[#EDEFE3] p-2"
                     >
                       <img
-                        src={URL.createObjectURL(image.file)}
+                        src={image.preview}
                         alt={`Accessory ${index + 1}`}
                         className="h-32 w-full rounded-lg object-cover"
                       />
