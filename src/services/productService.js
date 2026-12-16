@@ -9,6 +9,7 @@ const productSelect = `
   cost_price,
   material,
   dimensions,
+  collection_id,
   stock,
   is_featured,
   is_active,
@@ -144,12 +145,33 @@ export async function createProduct(productData) {
 
   return data;
 }
-export async function createProductAccessories(productId, accessories) {
-  if (!accessories || accessories.length === 0) return [];
+// Trim, drop empties, and remove duplicates ignoring case,
+// keeping the first-seen spelling (e.g. "Mirror" stays "Mirror").
+export function dedupeAccessories(accessories) {
+  const seen = new Set();
+  const result = [];
 
-  const accessoriesData = accessories.map((name) => ({
+  for (const item of accessories || []) {
+    const name = String(item ?? "").trim();
+    if (!name) continue;
+
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    result.push(name);
+  }
+
+  return result;
+}
+
+export async function createProductAccessories(productId, accessories) {
+  const names = dedupeAccessories(accessories);
+  if (names.length === 0) return [];
+
+  const accessoriesData = names.map((name) => ({
     product_id: productId,
-    name: name.trim(),
+    name,
   }));
 
   const { data, error } = await supabase
@@ -270,14 +292,14 @@ export async function createProductVariant({
 
   return data;
 }
-export async function createVariantImages(variantId, images) {
+export async function createVariantImages(variantId, images, startOrder = 0) {
   if (!images || images.length === 0) return [];
 
   const imagesData = images.map((image, index) => ({
     variant_id: variantId,
     image_url: image.url,
     is_primary: image.is_primary ?? index === 0,
-    display_order: index,
+    display_order: startOrder + index,
   }));
 
   const { data, error } = await supabase
@@ -423,6 +445,248 @@ export async function saveProductWithVariants(productData, variants, accessories
       console.error("Storage cleanup failed:", cleanupError);
     }
 
+    throw error;
+  }
+}
+
+// Extract the storage path from a public product-images URL, if present.
+function storagePathFromUrl(url) {
+  if (!url) return null;
+  const marker = "/product-images/";
+  const index = url.indexOf(marker);
+  if (index === -1) return null;
+  return decodeURIComponent(url.slice(index + marker.length).split("?")[0]);
+}
+
+// Exactly one primary image when a variant has images.
+function normalizePrimary(images) {
+  const firstPrimaryIndex = images.findIndex((image) => image.is_primary);
+  const primaryIndex = firstPrimaryIndex === -1 ? 0 : firstPrimaryIndex;
+  return images.map((image, index) => ({
+    ...image,
+    is_primary: index === primaryIndex,
+  }));
+}
+
+/**
+ * Save all edits for an existing product.
+ *
+ * existingVariants: [{ id, stock, images: [{ id, image_url, is_primary } | { file, image_url, is_primary }] }]
+ *   Images with a `file` are newly added in the form and get uploaded;
+ *   images without one are existing rows whose primary/order is synced.
+ * newVariants: [{ color_id, stock, images: [{ file, is_primary }] }]
+ * removedVariantIds: ids of existing variants the user removed.
+ * removedImages: [{ id, image_url }] existing images the user removed
+ *   from variants that still exist.
+ * accessories: full replacement list (deduped here), or undefined to leave as-is.
+ *
+ * Note: Supabase has no multi-table transaction here, so operations are
+ * ordered uploads/inserts first and deletes last; on failure, newly
+ * uploaded files that were never referenced are cleaned up.
+ */
+export async function updateProductWithVariants(
+  productId,
+  productData,
+  {
+    existingVariants = [],
+    newVariants = [],
+    removedVariantIds = [],
+    removedImages = [],
+    accessories,
+  } = {}
+) {
+  const uploadedPaths = [];
+  const referencedPaths = new Set();
+
+  try {
+    // 1. Validate every new image file before touching anything.
+    for (const variant of [...existingVariants, ...newVariants]) {
+      for (const image of variant.images || []) {
+        if (image.file) validateProductImage(image.file);
+      }
+    }
+
+    // 2. Upload new image files first.
+    async function uploadNewImages(variant) {
+      const prepared = [];
+      for (const image of variant.images || []) {
+        if (image.file) {
+          const uploaded = await uploadProductImage(image.file);
+          uploadedPaths.push(uploaded.path);
+          prepared.push({ ...image, url: uploaded.url, path: uploaded.path, isNew: true });
+        } else {
+          prepared.push({ ...image, isNew: false });
+        }
+      }
+      return normalizePrimary(prepared);
+    }
+
+    const preparedExisting = [];
+    for (const variant of existingVariants) {
+      preparedExisting.push({ ...variant, images: await uploadNewImages(variant) });
+    }
+    const preparedNew = [];
+    for (const variant of newVariants) {
+      preparedNew.push({ ...variant, images: await uploadNewImages(variant) });
+    }
+
+    // 3. Update the product row (including total stock).
+    const totalStock = [...preparedExisting, ...preparedNew].reduce(
+      (sum, variant) => sum + Number(variant.stock || 0),
+      0
+    );
+
+    const { error: productError } = await supabase
+      .from("products")
+      .update({
+        name: productData.name,
+        product_type: productData.product_type,
+        description: productData.description || null,
+        price: Number(productData.price),
+        cost_price: Number(productData.cost_price),
+        material: productData.material || null,
+        dimensions: productData.dimensions || null,
+        collection_id: productData.collection_id
+          ? Number(productData.collection_id)
+          : null,
+        stock: totalStock,
+        is_featured: productData.is_featured ?? false,
+        is_active: productData.is_active ?? true,
+      })
+      .eq("id", productId);
+
+    if (productError) throw productError;
+
+    // 4. Existing variants: stock + image sync.
+    for (const variant of preparedExisting) {
+      const { error: variantError } = await supabase
+        .from("product_variants")
+        .update({ stock: Number(variant.stock) })
+        .eq("id", variant.id)
+        .eq("product_id", productId);
+
+      if (variantError) throw variantError;
+
+      // Sync kept image rows (primary flag + order).
+      for (const [index, image] of variant.images.entries()) {
+        if (image.isNew) continue;
+        const { error } = await supabase
+          .from("variant_images")
+          .update({ is_primary: image.is_primary, display_order: index })
+          .eq("id", image.id)
+          .eq("variant_id", variant.id);
+        if (error) throw error;
+      }
+
+      // Insert newly uploaded image rows.
+      const newImages = variant.images
+        .map((image, index) => ({ image, index }))
+        .filter(({ image }) => image.isNew);
+
+      if (newImages.length > 0) {
+        const rows = newImages.map(({ image, index }) => ({
+          variant_id: variant.id,
+          image_url: image.url,
+          is_primary: image.is_primary,
+          display_order: index,
+        }));
+        const { error } = await supabase.from("variant_images").insert(rows);
+        if (error) throw error;
+        newImages.forEach(({ image }) => referencedPaths.add(image.path));
+      }
+    }
+
+    // 5. New variants with their images.
+    for (const variant of preparedNew) {
+      const created = await createProductVariant({
+        productId,
+        colorId: variant.color_id ? Number(variant.color_id) : null,
+        stock: Number(variant.stock),
+      });
+
+      if (variant.images.length > 0) {
+        await createVariantImages(
+          created.id,
+          variant.images.map((image) => ({
+            url: image.url,
+            is_primary: image.is_primary,
+          }))
+        );
+        variant.images.forEach((image) => {
+          if (image.path) referencedPaths.add(image.path);
+        });
+      }
+    }
+
+    // 6. Removed images from surviving variants (rows, then storage).
+    const removedImageIds = removedImages.map((image) => image.id).filter(Boolean);
+    if (removedImageIds.length > 0) {
+      const { error } = await supabase
+        .from("variant_images")
+        .delete()
+        .in("id", removedImageIds);
+      if (error) throw error;
+    }
+    const removedStoragePaths = removedImages
+      .map((image) => storagePathFromUrl(image.image_url))
+      .filter(Boolean);
+    if (removedStoragePaths.length > 0) {
+      await deleteProductImages(removedStoragePaths);
+    }
+
+    // 7. Removed variants: image rows + storage, then variant rows.
+    //    Only variants that actually belong to this product are touched.
+    if (removedVariantIds.length > 0) {
+      const { data: ownedVariants, error: ownedError } = await supabase
+        .from("product_variants")
+        .select("id")
+        .eq("product_id", productId)
+        .in("id", removedVariantIds);
+      if (ownedError) throw ownedError;
+
+      const ownedIds = (ownedVariants || []).map((variant) => variant.id);
+
+      if (ownedIds.length > 0) {
+        const { data: images, error: imagesError } = await supabase
+          .from("variant_images")
+          .select("id, image_url")
+          .in("variant_id", ownedIds);
+        if (imagesError) throw imagesError;
+
+        const { error: deleteImagesError } = await supabase
+          .from("variant_images")
+          .delete()
+          .in("variant_id", ownedIds);
+        if (deleteImagesError) throw deleteImagesError;
+
+        const paths = (images || [])
+          .map((image) => storagePathFromUrl(image.image_url))
+          .filter(Boolean);
+        if (paths.length > 0) await deleteProductImages(paths);
+
+        const { error: deleteVariantsError } = await supabase
+          .from("product_variants")
+          .delete()
+          .eq("product_id", productId)
+          .in("id", ownedIds);
+        if (deleteVariantsError) throw deleteVariantsError;
+      }
+    }
+
+    // 8. Accessories (full replacement, deduped).
+    if (accessories !== undefined) {
+      await updateProductAccessories(productId, dedupeAccessories(accessories));
+    }
+  } catch (error) {
+    // Clean up uploads that never got referenced by a database row.
+    const orphanPaths = uploadedPaths.filter((path) => !referencedPaths.has(path));
+    if (orphanPaths.length > 0) {
+      try {
+        await deleteProductImages(orphanPaths);
+      } catch (cleanupError) {
+        console.error("Storage cleanup failed:", cleanupError);
+      }
+    }
     throw error;
   }
 }

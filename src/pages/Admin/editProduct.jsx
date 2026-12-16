@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getColors, updateProductAccessories } from "../../services/productService";
+import { getColors, updateProductWithVariants } from "../../services/productService";
 const accessoryOptions = [
     "Gold-tone chain strap",
     "Short strap",
@@ -16,7 +16,6 @@ const accessoryOptions = [
     "Other"
 ]
 function EditProduct({ product, onClose, onSuccess }) {
-    console.log(JSON.stringify(product, null, 2));
     const [formData, setFormData] = useState({
         name: product.name || "",
         product_type: product.product_type || "handbag",
@@ -46,6 +45,9 @@ function EditProduct({ product, onClose, onSuccess }) {
     const [colors, setColors] = useState([]);
     const [colorsLoading, setColorsLoading] = useState(true);
     const [newVariants, setNewVariants] = useState([]);
+    const [removedVariantIds, setRemovedVariantIds] = useState([]);
+    const [removedImages, setRemovedImages] = useState([]);
+    const [isSaving, setIsSaving] = useState(false);
     const savedAccessories = product.accessories || [];
     const [includeAccessories, setIncludeAccessories] = useState(
         savedAccessories
@@ -120,6 +122,20 @@ function EditProduct({ product, onClose, onSuccess }) {
     }
 
     function removeImage(variantId, imageId) {
+        const variant = selectedVariants.find((item) => item.id === variantId);
+        const image = variant?.images.find((item) => item.id === imageId);
+
+        // Existing database images are deleted on save; newly added
+        // files only need their preview URL revoked.
+        if (image && !image.file) {
+            setRemovedImages((prev) => [
+                ...prev,
+                { id: image.id, image_url: image.image_url },
+            ]);
+        } else if (image?.file) {
+            URL.revokeObjectURL(image.image_url);
+        }
+
         setSelectedVariants((prev) =>
             prev.map((variant) => {
                 if (variant.id !== variantId) return variant;
@@ -302,6 +318,16 @@ function EditProduct({ product, onClose, onSuccess }) {
         );
     }
     function removeSelectedVariant(variantIndex) {
+        const variant = selectedVariants[variantIndex];
+
+        if (variant) {
+            // The whole variant (with its images) is deleted on save.
+            setRemovedVariantIds((prev) => [...prev, variant.id]);
+            variant.images.forEach((image) => {
+                if (image.file) URL.revokeObjectURL(image.image_url);
+            });
+        }
+
         setSelectedVariants((prev) =>
             prev.filter((_, index) => index !== variantIndex)
         );
@@ -323,6 +349,8 @@ function EditProduct({ product, onClose, onSuccess }) {
         );
     }
     function getAccessoriesToSave() {
+        // Duplicates (including case/whitespace variants) are removed
+        // in productService before saving.
         return [
             ...includeAccessories.filter((item) => item !== "Other"),
             ...customAccessories
@@ -330,16 +358,128 @@ function EditProduct({ product, onClose, onSuccess }) {
                 .filter((item) => item !== ""),
         ];
     }
+
+    function validateBeforeSave() {
+        if (!formData.name.trim()) {
+            return "Please enter the product name.";
+        }
+
+        for (const field of ["price", "cost_price"]) {
+            const value = formData[field];
+            if (value === "" || Number.isNaN(Number(value)) || Number(value) < 0) {
+                return "Please enter a valid price and cost price.";
+            }
+        }
+
+        const dimensionValues = [formData.length, formData.height, formData.width];
+        const hasDimensions = dimensionValues.some((value) => value !== "");
+        const hasAllDimensions = dimensionValues.every((value) => value !== "");
+        if (hasDimensions && !hasAllDimensions) {
+            return "Please enter all three dimensions or leave them empty.";
+        }
+        if (
+            hasAllDimensions &&
+            dimensionValues.some(
+                (value) => Number.isNaN(Number(value)) || Number(value) < 0
+            )
+        ) {
+            return "Please enter valid dimensions.";
+        }
+
+        if (
+            formData.collection_id !== "" &&
+            !Number.isInteger(Number(formData.collection_id))
+        ) {
+            return "Collection ID must be a whole number.";
+        }
+
+        const allVariants = [...selectedVariants, ...newVariants];
+
+        if (formData.product_type === "handbag" && allVariants.length === 0) {
+            return "Please add at least one color.";
+        }
+
+        for (const variant of newVariants) {
+            if (!variant.color_id) {
+                return "Please select a color for every new variant.";
+            }
+        }
+
+        const colorIds = allVariants
+            .map((variant) => variant.color_id)
+            .filter(Boolean)
+            .map(Number);
+        if (new Set(colorIds).size !== colorIds.length) {
+            return "You cannot select the same color twice.";
+        }
+
+        for (const variant of allVariants) {
+            if (
+                variant.stock === "" ||
+                !Number.isInteger(Number(variant.stock)) ||
+                Number(variant.stock) < 0
+            ) {
+                return "Please enter a valid stock quantity for every variant.";
+            }
+
+            if (variant.images.length === 0) {
+                return formData.product_type === "handbag"
+                    ? "Please add at least one image for every color."
+                    : "Please add at least one accessory image.";
+            }
+        }
+
+        return null;
+    }
+
     async function handleSaveChanges() {
+        if (isSaving) return;
+
+        const validationError = validateBeforeSave();
+        if (validationError) {
+            alert(validationError);
+            return;
+        }
+
+        const hasDimensions =
+            formData.length !== "" &&
+            formData.height !== "" &&
+            formData.width !== "";
+
+        const productData = {
+            name: formData.name.trim(),
+            product_type: formData.product_type,
+            description: formData.description,
+            price: Number(formData.price),
+            cost_price: Number(formData.cost_price),
+            material: formData.material,
+            dimensions: hasDimensions
+                ? `${formData.length} x ${formData.height} x ${formData.width} cm`
+                : "",
+            collection_id: formData.collection_id,
+            is_featured: formData.is_featured,
+            is_active: formData.is_active,
+        };
+
         try {
-            const accessories = getAccessoriesToSave();
+            setIsSaving(true);
 
-            await updateProductAccessories(product.id, accessories);
+            await updateProductWithVariants(product.id, productData, {
+                existingVariants: selectedVariants,
+                newVariants,
+                removedVariantIds,
+                removedImages,
+                accessories: getAccessoriesToSave(),
+            });
 
-            alert("Product accessories updated successfully!");
+            alert("Product updated successfully!");
+            onSuccess?.();
+            onClose();
         } catch (error) {
-            console.error("Error updating product accessories:", error);
-            alert("Failed to update product accessories.");
+            console.error("Error updating product:", error);
+            alert(error.message || "Failed to update product.");
+        } finally {
+            setIsSaving(false);
         }
     }
     return (
@@ -1032,7 +1172,8 @@ function EditProduct({ product, onClose, onSuccess }) {
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-xl border border-[#EDEFE3] px-5 py-3 text-sm text-[#766C51]"
+                            disabled={isSaving}
+                            className="rounded-xl border border-[#EDEFE3] px-5 py-3 text-sm text-[#766C51] disabled:opacity-50"
                         >
                             Cancel
                         </button>
@@ -1040,9 +1181,10 @@ function EditProduct({ product, onClose, onSuccess }) {
                         <button
                             type="button"
                             onClick={handleSaveChanges}
-                            className="rounded-xl bg-[#A5A77D] px-6 py-3 text-sm text-white hover:bg-[#92956D]"
+                            disabled={isSaving}
+                            className="rounded-xl bg-[#A5A77D] px-6 py-3 text-sm text-white hover:bg-[#92956D] disabled:opacity-50"
                         >
-                            Save Changes
+                            {isSaving ? "Saving..." : "Save Changes"}
                         </button>
                     </div>
 
