@@ -8,7 +8,7 @@ import {
   updateCollection,
   deleteCollection,
 } from "../../services/productService";
-
+import ConfirmModal from "../../components/admin/confirmModal";
 function Collections() {
   const [collections, setCollections] = useState([]);
   const [productCounts, setProductCounts] = useState({});
@@ -18,6 +18,7 @@ function Collections() {
   const [editingId, setEditingId] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [collectionToDelete, setCollectionToDelete] = useState(null);
 
   async function fetchCollections() {
     try {
@@ -94,27 +95,20 @@ function Collections() {
     }
   }
 
-  async function handleDelete(collection) {
-    if (deletingId !== null) return;
-
-    const count = productCounts[collection.id] || 0;
-    if (count > 0) {
-      toast.error(
-        `"${collection.name}" has ${count} product${count === 1 ? "" : "s"}. Move them to another collection first.`
-      );
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Delete the collection "${collection.name}" permanently?`
-    );
-    if (!confirmed) return;
+  async function handleDelete() {
+    if (!collectionToDelete || deletingId !== null) return;
 
     try {
-      setDeletingId(collection.id);
-      await deleteCollection(collection.id);
-      toast.success(`"${collection.name}" deleted.`);
-      if (editingId === collection.id) cancelEdit();
+      setDeletingId(collectionToDelete.id);
+
+      await deleteCollection(collectionToDelete.id);
+
+      toast.success(`"${collectionToDelete.name}" deleted.`);
+
+      setCollectionToDelete(null);
+
+      if (editingId === collectionToDelete.id) cancelEdit();
+
       await fetchCollections();
     } catch (err) {
       console.error("Delete collection error:", err);
@@ -261,14 +255,23 @@ function Collections() {
                           Edit
                         </button>
                         <button
-                          onClick={() => handleDelete(collection)}
+                          onClick={() => {
+                            const count = productCounts[collection.id] || 0;
+
+                            if (count > 0) {
+                              toast.error(
+                                `"${collection.name}" has ${count} product${count === 1 ? "" : "s"}. Move them to another collection first.`
+                              );
+                              return;
+                            }
+
+                            setCollectionToDelete(collection);
+                          }}
                           disabled={deletingId !== null}
                           className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600 transition hover:bg-red-100 disabled:opacity-50"
                         >
                           <Trash2 size={15} />
-                          {deletingId === collection.id
-                            ? "Deleting..."
-                            : "Delete"}
+                          Delete
                         </button>
                       </div>
                     </td>
@@ -279,6 +282,19 @@ function Collections() {
           </div>
         )}
       </div>
+      <ConfirmModal
+        isOpen={collectionToDelete !== null}
+        title="Delete Collection"
+        message={
+          collectionToDelete
+            ? `Are you sure you want to delete "${collectionToDelete.name}" permanently?`
+            : ""
+        }
+        confirmText="Delete Collection"
+        onConfirm={handleDelete}
+        onCancel={() => setCollectionToDelete(null)}
+        loading={deletingId !== null}
+      />
     </section>
   );
 }

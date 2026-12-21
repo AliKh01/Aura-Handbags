@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 import { getAdminProducts, deleteProductRecords } from "../../services/productService";
 import AddProduct from "./AddProduct";
 import EditProduct from "./editProduct";
+import ConfirmModal from "../../components/admin/confirmModal";
 function Products() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,19 +24,20 @@ function Products() {
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [productToDelete, setProductToDelete] = useState(null);
 
-  async function handleDeleteProduct(product) {
-    if (deletingId !== null) return;
-
-    const confirmed = window.confirm(
-      `Delete "${product.name}" permanently? This will also delete its colors, images and accessories.`
-    );
-    if (!confirmed) return;
+  async function handleDeleteProduct() {
+    if (!productToDelete || deletingId !== null) return;
 
     try {
-      setDeletingId(product.id);
-      await deleteProductRecords(product.id);
-      toast.success(`"${product.name}" deleted.`);
+      setDeletingId(productToDelete.id);
+
+      await deleteProductRecords(productToDelete.id);
+
+      toast.success(`"${productToDelete.name}" deleted.`);
+
+      setProductToDelete(null);
+
       await fetchProducts();
     } catch (err) {
       console.error("Delete product error:", err);
@@ -329,12 +331,12 @@ function Products() {
                           <button onClick={() => setSelectedProduct(product)} className="flex items-center gap-2 rounded-lg border border-[#EDEFE3] px-3 py-2 text-sm text-[#766C51] transition hover:bg-[#EDEFE3]"><Pencil size={15} />
                             Edit</button>
                           <button
-                            onClick={() => handleDeleteProduct(product)}
+                            onClick={() => setProductToDelete(product)}
                             disabled={deletingId !== null}
                             className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600 transition hover:bg-red-100 disabled:opacity-50"
                           >
                             <Trash2 size={15} />
-                            {deletingId === product.id ? "Deleting..." : "Delete"}
+                            Delete
                           </button>
                         </div>
                       </td>
@@ -367,7 +369,21 @@ function Products() {
           }}
         />
       )}
+      <ConfirmModal
+        isOpen={productToDelete !== null}
+        title="Delete Product"
+        message={
+          productToDelete
+            ? `Are you sure you want to delete "${productToDelete.name}" permanently? This will also delete its colors, images and accessories.`
+            : ""
+        }
+        confirmText="Delete Product"
+        onConfirm={handleDeleteProduct}
+        onCancel={() => setProductToDelete(null)}
+        loading={deletingId !== null}
+      />
     </section>
+
   );
 }
 
