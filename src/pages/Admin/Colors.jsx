@@ -8,7 +8,7 @@ import {
   updateColor,
   deleteColor,
 } from "../../services/productService";
-
+import ConfirmModal from "../../components/admin/confirmModal";
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 function Colors() {
@@ -21,7 +21,7 @@ function Colors() {
   const [editingId, setEditingId] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-
+  const [colorToDelete, setColorToDelete] = useState(null);
   async function fetchColors() {
     try {
       setLoading(true);
@@ -108,27 +108,19 @@ function Colors() {
     }
   }
 
-  async function handleDelete(color) {
-    if (deletingId !== null) return;
-
-    const count = variantCounts[color.id] || 0;
-    if (count > 0) {
-      toast.error(
-        `"${color.name}" is used by ${count} product variant${count === 1 ? "" : "s"}. Remove it from those products first.`
-      );
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Delete the color "${color.name}" permanently?`
-    );
-    if (!confirmed) return;
+  async function handleDelete() {
+    if (!colorToDelete || deletingId !== null) return;
 
     try {
-      setDeletingId(color.id);
-      await deleteColor(color.id);
-      toast.success(`"${color.name}" deleted.`);
-      if (editingId === color.id) cancelEdit();
+      setDeletingId(colorToDelete.id);
+      await deleteColor(colorToDelete.id);
+
+      toast.success(`"${colorToDelete.name}" deleted.`);
+
+      setColorToDelete(null);
+
+      if (editingId === colorToDelete.id) cancelEdit();
+
       await fetchColors();
     } catch (err) {
       console.error("Delete color error:", err);
@@ -316,7 +308,18 @@ function Colors() {
                           Edit
                         </button>
                         <button
-                          onClick={() => handleDelete(color)}
+                          onClick={() => {
+                            const count = variantCounts[color.id] || 0;
+
+                            if (count > 0) {
+                              toast.error(
+                                `"${color.name}" is used by ${count} product variant${count === 1 ? "" : "s"}. Remove it from those products first.`
+                              );
+                              return;
+                            }
+
+                            setColorToDelete(color);
+                          }}
                           disabled={deletingId !== null}
                           className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600 transition hover:bg-red-100 disabled:opacity-50"
                         >
@@ -332,6 +335,19 @@ function Colors() {
           </div>
         )}
       </div>
+      <ConfirmModal
+        isOpen={colorToDelete !== null}
+        title="Delete Color"
+        message={
+          colorToDelete
+            ? `Are you sure you want to delete "${colorToDelete.name}" permanently?`
+            : ""
+        }
+        confirmText="Delete Color"
+        onConfirm={handleDelete}
+        onCancel={() => setColorToDelete(null)}
+        loading={deletingId !== null}
+      />
     </section>
   );
 }

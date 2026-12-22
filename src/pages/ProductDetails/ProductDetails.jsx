@@ -157,13 +157,14 @@ function ProductDetails() {
 
     const cartColor = isAccessory ? "Standard" : selectedColor;
 
-    // Keep compatibility with current CartContext
     const cartProduct = {
       ...product,
       stock: stock,
       variant_id: selectedVariant.id,
       variants: {
         [cartColor]: {
+          id: selectedVariant.id,
+          stock: stock,
           images: selectedImages,
         },
       },
@@ -222,8 +223,8 @@ function ProductDetails() {
                     key={`${selectedVariant?.id}-${index}`}
                     onClick={() => setSelectedImage(index)}
                     className={`h-16 w-16 overflow-hidden border-2 transition ${selectedImage === index
-                        ? "border-aura-brown"
-                        : "border-transparent"
+                      ? "border-aura-brown"
+                      : "border-transparent"
                       }`}
                   >
                     <img
@@ -296,8 +297,8 @@ function ProductDetails() {
                             : `${color.name} - Out of Stock`
                         }
                         className={`flex items-center gap-2 border px-4 py-2 text-xs transition ${selected
-                            ? "border-aura-brown bg-aura-brown text-white"
-                            : "border-aura-brown/20 text-aura-brown hover:border-aura-brown"
+                          ? "border-aura-brown bg-aura-brown text-white"
+                          : "border-aura-brown/20 text-aura-brown hover:border-aura-brown"
                           } ${!available
                             ? "cursor-not-allowed opacity-30 line-through"
                             : ""

@@ -20,54 +20,69 @@ export function CartProvider({ children }) {
   }, [cartItems]);
 
   // Add product to cart
+  // Add product to cart
   const addToCart = (product, color, quantity = 1) => {
-  const stock = Number(product.stock) || 0;
+    const selectedVariant = product.variants?.[color];
 
-  const variantImages =
-    product.variants?.[color]?.images || product.images;
+    const stock = Number(selectedVariant?.stock ?? product.stock) || 0;
 
-  const selectedImages =
-    variantImages?.length > 0 ? variantImages : [product.image];
+    const variantImages =
+      selectedVariant?.images || product.images;
 
-  // هل المنتج بنفس اللون موجود مسبقاً بالسلة؟
-  const existingItem = cartItems.find(
-    (item) => item.id === product.id && item.selectedColor === color
-  );
+    const selectedImages =
+      variantImages?.length > 0
+        ? variantImages
+        : [product.image];
 
-  // احسب الكمية الجديدة مع الكمية الموجودة
-  const currentQuantity = existingItem?.quantity || 0;
-  const newQuantity = currentQuantity + quantity;
+    // Check if the same product and color already exist
+    const existingItem = cartItems.find(
+      (item) =>
+        item.id === product.id &&
+        item.selectedColor === color
+    );
 
-  // منع تجاوز المخزون
-  if (newQuantity > stock) {
-    return false;
-  }
+    // Calculate the new quantity
+    const currentQuantity = existingItem?.quantity || 0;
+    const newQuantity = currentQuantity + quantity;
 
-  setCartItems((prevItems) => {
-    if (existingItem) {
-      return prevItems.map((item) =>
-        item.id === product.id && item.selectedColor === color
-          ? { ...item, quantity: newQuantity }
-          : item
-      );
+    // Prevent exceeding available stock
+    if (newQuantity > stock) {
+      return false;
     }
 
-    const { cost_price, ...safeProduct } = product;
+    // Make sure the selected variant exists
+    if (!selectedVariant?.id) {
+      console.error("Selected product variant was not found.");
+      return false;
+    }
 
-    return [
-      ...prevItems,
-      {
-        ...safeProduct,
-        image: selectedImages[0],
-        images: selectedImages,
-        selectedColor: color,
-        quantity,
-      },
-    ];
-  });
+    setCartItems((prevItems) => {
+      if (existingItem) {
+        return prevItems.map((item) =>
+          item.id === product.id &&
+            item.selectedColor === color
+            ? { ...item, quantity: newQuantity }
+            : item
+        );
+      }
 
-  return true;
-};
+      const { cost_price, ...safeProduct } = product;
+
+      return [
+        ...prevItems,
+        {
+          ...safeProduct,
+          variant_id: selectedVariant.id ?? product.variant_id,
+          image: selectedImages[0],
+          images: selectedImages,
+          selectedColor: color,
+          quantity,
+        },
+      ];
+    });
+
+    return true;
+  };
   // Remove product from cart
   const removeFromCart = (productId, color) => {
     setCartItems((prevItems) =>

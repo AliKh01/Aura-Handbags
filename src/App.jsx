@@ -18,7 +18,7 @@ import Collections from "./pages/Admin/Collections";
 import Colors from "./pages/Admin/Colors";
 import AdminLogin from "./pages/Admin/AdminLogin";
 import AdminProtectedRoute from "./components/admin/AdminProtectedRoute";
-
+import Orders from "./pages/Admin/Order";
 function AdminSection({ title }) {
   return (
     <section className="p-5 md:p-10">
@@ -64,8 +64,7 @@ function App() {
 
               <Route
                 path="orders"
-                element={<AdminSection title="Orders" />}
-              />
+                element={<Orders />} />
 
               <Route path="collections" element={<Collections />} />
 
