@@ -119,7 +119,33 @@ export async function getFeaturedProducts(limit = 3) {
 
   return data.map(formatProduct);
 }
+// Get a limited number of active products by type
+export async function getHomeProducts(type, limit = 4) {
+  const { data, error } = await supabase
+    .from("products")
+    .select(productSelect)
+    .eq("is_active", true)
+    .eq("product_type", type)
+    .order("created_at", { ascending: false })
+    .limit(limit);
 
+  if (error) throw error;
+
+  return (data || []).map(formatProduct);
+}
+// Get latest active products from all categories
+export async function getNewArrivals(limit = 4) {
+  const { data, error } = await supabase
+    .from("products")
+    .select(productSelect)
+    .eq("is_active", true)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+
+  return (data || []).map(formatProduct);
+}
 export async function getAdminProducts() {
   const { data, error } = await supabase
     .from("products")

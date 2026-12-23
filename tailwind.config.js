@@ -8,11 +8,11 @@ export default {
     extend: {
       colors: {
         aura: {
-          sage: "#EDEFE3",
-          olive: "#868F5a",
-          cream: "#F5EBDD",
-          brown: "#766C51",
-          pink: "#D9B9B1",
+          sage: "#F4F0E8",
+          olive: "#A18B70",
+          cream: "#E7E0D3",
+          brown: "#514438",
+          pink: "#D8C2B5",
         },
       },
     },

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,12 +13,95 @@ import {
   Check,
 } from "lucide-react";
 import { useCart } from "../../context/CartContext";
-
+import toast from "react-hot-toast";
+import { supabase } from "../../lib/supabase";
 function Checkout() {
-  const { cartItems, subtotal, totalItems } = useCart();
-
+  const { cartItems, subtotal, totalItems, clearCart } = useCart();
+  const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("cod");
+  const handlePlaceOrder = async (event) => {
+    event.preventDefault();
 
+    if (isSubmitting) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
+    const customer = {
+      customer_name: formData.get("fullName").trim(),
+      phone: formData.get("phone").trim(),
+      city: formData.get("city").trim(),
+      area: formData.get("area").trim(),
+      full_address: formData.get("address").trim(),
+      notes: formData.get("notes").trim(),
+    };
+
+    if (!cartItems.length) {
+      toast.error("Your cart is empty.");
+      return;
+    }
+
+    const items = cartItems.map((item) => ({
+      product_id: Number(item.id),
+      variant_id: Number(item.variant_id),
+      quantity: Number(item.quantity),
+    }));
+
+    const invalidItem = items.some(
+      (item) =>
+        !Number.isInteger(item.product_id) ||
+        !Number.isInteger(item.variant_id) ||
+        !Number.isInteger(item.quantity) ||
+        item.product_id <= 0 ||
+        item.variant_id <= 0 ||
+        item.quantity <= 0
+    );
+
+    if (invalidItem) {
+      toast.error(
+        "Some cart items are invalid. Please remove them and add the products again."
+      );
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      const { data, error } = await supabase.rpc("place_order", {
+        p_customer: customer,
+        p_items: items,
+        p_payment_method: paymentMethod,
+      });
+
+      if (error) throw error;
+
+      if (!data?.success || !data?.order_number) {
+        throw new Error("Order could not be completed.");
+      }
+
+      clearCart();
+
+      toast.success("Your order has been placed successfully!");
+
+      navigate(
+        `/order-success/${encodeURIComponent(data.order_number)}`,
+        {
+          state: {
+            total: Number(data.total),
+          },
+        }
+      );
+    } catch (error) {
+      console.error("Place order error:", error);
+
+      toast.error(
+        error.message || "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
   if (cartItems.length === 0) {
     return (
       <section className="flex min-h-[65vh] items-center justify-center px-6">
@@ -64,7 +147,7 @@ function Checkout() {
       icon: CreditCard,
     },
     {
-      id: "wish",
+      id: "wish_money",
       name: "Wish Money",
       description: "Pay through the Wish application.",
       icon: Wallet,
@@ -111,7 +194,7 @@ function Checkout() {
               </h2>
             </div>
 
-            <form className="space-y-6">
+            <form id="checkout-form" className="space-y-6" onSubmit={handlePlaceOrder}>
 
               {/* Full Name */}
               <div>
@@ -313,11 +396,10 @@ function Checkout() {
                       key={method.id}
                       type="button"
                       onClick={() => setPaymentMethod(method.id)}
-                      className={`flex w-full items-center gap-3 border p-3 text-left transition ${
-                        isSelected
-                          ? "border-aura-brown bg-aura-sage/50"
-                          : "border-aura-brown/15 hover:border-aura-olive"
-                      }`}
+                      className={`flex w-full items-center gap-3 border p-3 text-left transition ${isSelected
+                        ? "border-aura-brown bg-aura-sage/50"
+                        : "border-aura-brown/15 hover:border-aura-olive"
+                        }`}
                     >
                       <Icon
                         size={21}
@@ -335,11 +417,10 @@ function Checkout() {
                       </div>
 
                       <div
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                          isSelected
-                            ? "border-aura-brown bg-aura-brown text-white"
-                            : "border-aura-brown/30"
-                        }`}
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${isSelected
+                          ? "border-aura-brown bg-aura-brown text-white"
+                          : "border-aura-brown/30"
+                          }`}
                       >
                         {isSelected && <Check size={12} />}
                       </div>
@@ -372,7 +453,7 @@ function Checkout() {
                   </>
                 )}
 
-                {paymentMethod === "wish" && (
+                {paymentMethod === "wish_money" && (
                   <>
                     <p className="text-xs font-semibold text-aura-brown">
                       Wish Money Payment
@@ -388,16 +469,17 @@ function Checkout() {
 
             {/* Place Order */}
             <button
-              type="button"
-              disabled
-              className="mt-6 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 bg-aura-brown text-xs uppercase tracking-widest text-white opacity-60"
+              type="submit"
+              form="checkout-form"
+              disabled={isSubmitting}
+              className="mt-6 flex h-12 w-full items-center justify-center gap-2 bg-aura-brown text-xs uppercase tracking-widest text-white transition hover:bg-aura-olive disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Place Order
-              <ArrowRight size={16} />
+              {isSubmitting ? "Placing Order..." : "Place Order"}
+              {!isSubmitting && <ArrowRight size={16} />}
             </button>
 
             <p className="mt-3 text-center text-[10px] text-aura-brown/45">
-              Order submission will be enabled after backend integration.
+              Your order will be confirmed after successful submission.
             </p>
 
           </aside>
