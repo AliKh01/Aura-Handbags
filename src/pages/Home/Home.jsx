@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import InstagramIcon from "../../components/InstagramIcon.jsx";
+import ScrollReveal from "../../components/ScrollReveal.jsx";
 
 import {
   getFeaturedProducts,
@@ -19,6 +20,7 @@ import {
 // Reusable product section
 function ProductSection({ title, products, loading, shopLink }) {
   return (
+    <ScrollReveal>
     <section className="bg-white px-6 py-16 md:px-10 md:py-24">
       <div className="mx-auto max-w-7xl">
 
@@ -100,6 +102,7 @@ function ProductSection({ title, products, loading, shopLink }) {
 
       </div>
     </section>
+    </ScrollReveal>
   );
 }
 
@@ -329,6 +332,7 @@ function Home() {
       />
 
       {/* About AURA Section */}
+      <ScrollReveal>
       <section className="bg-aura-cream px-6 py-20 md:px-10 md:py-24">
         <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-2 md:gap-16">
           <div className="flex aspect-[5/4] items-center justify-center bg-aura-sage p-8">
@@ -357,8 +361,10 @@ function Home() {
           </div>
         </div>
       </section>
+      </ScrollReveal>
 
       {/* Why AURA Section */}
+      <ScrollReveal>
       <section className="bg-aura-sage px-6 py-20 md:px-10 md:py-24">
         <div className="mx-auto max-w-7xl">
 
@@ -445,7 +451,9 @@ function Home() {
           </div>
         </div>
       </section>
+      </ScrollReveal>
       {/* Instagram Gallery */}
+      <ScrollReveal>
       <section className="bg-white px-6 py-20 md:px-10 md:py-24">
         <div className="mx-auto max-w-7xl">
           <div className="mb-10 flex flex-col items-center text-center">
@@ -492,6 +500,7 @@ function Home() {
           </div>
         </div>
       </section>
+      </ScrollReveal>
 
     </>
   );
