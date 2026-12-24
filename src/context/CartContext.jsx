@@ -95,14 +95,23 @@ export function CartProvider({ children }) {
 
   // Update product quantity
   const updateQuantity = (productId, color, quantity) => {
-    if (quantity < 1) return;
+    const requestedQuantity = Math.floor(Number(quantity));
+    if (!Number.isFinite(requestedQuantity) || requestedQuantity < 1) return;
 
     setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item.id === productId && item.selectedColor === color
-          ? { ...item, quantity }
-          : item
-      )
+      prevItems.map((item) => {
+        if (item.id !== productId || item.selectedColor !== color) {
+          return item;
+        }
+
+        const availableStock = Number(item.stock);
+        const safeQuantity =
+          Number.isFinite(availableStock) && availableStock > 0
+            ? Math.min(requestedQuantity, availableStock)
+            : requestedQuantity;
+
+        return { ...item, quantity: safeQuantity };
+      })
     );
   };
 
