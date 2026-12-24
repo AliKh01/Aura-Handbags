@@ -24,6 +24,18 @@ const statusOptions = [
     "cancelled",
 ];
 
+function getAvailableStatusOptions(currentStatus) {
+    const transitions = {
+        pending: ["pending", "confirmed", "cancelled"],
+        confirmed: ["confirmed", "shipped", "cancelled"],
+        shipped: ["shipped", "delivered", "cancelled"],
+        delivered: ["delivered"],
+        cancelled: ["cancelled"],
+    };
+
+    return transitions[currentStatus] || [currentStatus];
+}
+
 function Orders() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -313,7 +325,10 @@ function Orders() {
                                         <td className="px-5 py-4">
                                             <select
                                                 value={order.order_status}
-                                                disabled={updatingOrderId === order.id}
+                                                disabled={
+                                                    updatingOrderId === order.id ||
+                                                    ["delivered", "cancelled"].includes(order.order_status)
+                                                }
                                                 onChange={(e) =>
                                                     handleStatusChange(
                                                         order.id,
@@ -322,7 +337,7 @@ function Orders() {
                                                 }
                                                 className={`rounded-full border-0 px-3 py-2 text-xs font-medium capitalize outline-none ${getStatusStyle(order.order_status)} disabled:opacity-50`}
                                             >
-                                                {statusOptions.map((status) => (
+                                                {getAvailableStatusOptions(order.order_status).map((status) => (
                                                     <option
                                                         key={status}
                                                         value={status}
