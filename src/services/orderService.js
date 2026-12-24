@@ -206,15 +206,10 @@ export async function getOrderDetails(orderId) {
 
 // Update order status
 export async function updateOrderStatus(orderId, status) {
-    const { data, error } = await supabase
-        .from("orders")
-        .update({
-            order_status: status,
-            updated_at: new Date().toISOString(),
-        })
-        .eq("id", orderId)
-        .select()
-        .single();
+    const { data, error } = await supabase.rpc("update_order_status", {
+        p_order_id: orderId,
+        p_status: status,
+    });
 
     if (error) throw error;
 
