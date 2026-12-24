@@ -7,6 +7,7 @@ import {
   Gem,
   Heart,
   MessageCircle,
+  Instagram,
 } from "lucide-react";
 
 import {
@@ -108,6 +109,7 @@ function Home() {
   const [direction, setDirection] = useState(1);
   const [animating, setAnimating] = useState(false);
   const [newArrivals, setNewArrivals] = useState([]);
+  const [instagramGallery, setInstagramGallery] = useState([]);
   const [sectionsLoading, setSectionsLoading] = useState(true);
 
   // Featured products for hero carousel
@@ -141,10 +143,11 @@ function Home() {
 
     async function loadHomeSections() {
       try {
-        const newArrivalsData = await getNewArrivals(4);
+        const newArrivalsData = await getNewArrivals(8);
 
         if (!cancelled) {
-          setNewArrivals(newArrivalsData);
+          setNewArrivals(newArrivalsData.slice(0, 4));
+          setInstagramGallery(newArrivalsData.slice(0, 6));
         }
       } catch (error) {
         console.error("Home sections error:", error);
