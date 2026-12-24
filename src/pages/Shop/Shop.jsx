@@ -57,7 +57,7 @@ function Shop() {
             return {
               ...product,
               image:
-                firstAvailableVariant?.images?.[0] ||
+                firstAvailableVariant?.images?.[0]?.image_url ||
                 fallbackProduct?.image ||
                 "",
               colors,
