@@ -201,7 +201,7 @@ function Navbar() {
 
       {/* Search panel */}
       {searchOpen && (
-        <div ref={searchRef} className="absolute left-0 right-0 top-full border-t border-aura-brown/10 bg-white/แ95 shadow-lg">
+        <div ref={searchRef} className="absolute left-0 right-0 top-full border-t border-aura-brown/10 bg-white/95 shadow-lg">
           <div className="mx-auto max-w-3xl px-4 py-4 sm:px-6 md:py-5">
             <label htmlFor="aura-product-search" className="mb-2 block text-[11px] uppercase tracking-[0.2em] text-aura-brown/60">
               Search AURA
