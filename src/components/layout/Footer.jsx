@@ -1,3 +1,5 @@
+import InstagramIcon from "../InstagramIcon.jsx";
+
 import {
   Globe,
   MapPin,
@@ -41,21 +43,7 @@ function Footer() {
                 rel="noopener noreferrer"
                 className="group flex items-center gap-3 text-sm text-aura-sage/75 transition-colors duration-300 hover:text-white"
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="3" y="3" width="18" height="18" rx="5" />
-                  <circle cx="12" cy="12" r="4" />
-                  <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
-                </svg>
+                <InstagramIcon size={19} />
 
                 Instagram
                 <ArrowUpRight
