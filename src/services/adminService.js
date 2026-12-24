@@ -24,7 +24,7 @@ export async function getAdminCustomers() {
   const customersByPhone = new Map();
 
   (data || []).forEach((order) => {
-    const phoneKey = (order.phone || "").replace(/\s+/g, "").toLowerCase();
+    const phoneKey = (order.phone || "").replace(/[^\d+]/g, "");
     const key = phoneKey || ("order-" + order.id);
 
     if (!customersByPhone.has(key)) {
