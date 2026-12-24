@@ -7,7 +7,8 @@ import ProductCard from "../../components/products/ProductCard";
 function Shop() {
   const [searchParams] = useSearchParams();
 
-  const productType = searchParams.get("type") || "handbag";
+  const requestedType = searchParams.get("type");
+  const productType = requestedType === "accessory" ? "accessory" : "handbag";
   const isAccessory = productType === "accessory";
 
   const [products, setProducts] = useState([]);
@@ -25,6 +26,8 @@ function Shop() {
 
   // Fetch products from Supabase
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProducts = async () => {
       try {
         setLoading(true);
@@ -48,7 +51,7 @@ function Shop() {
             ).find((variant) => variant.available);
 
             const colors = (product.variants || [])
-              .filter((variant) => variant.color)
+              .filter((variant) => variant.available && variant.color)
               .map((variant) => variant.color.name);
 
             return {
@@ -61,16 +64,20 @@ function Shop() {
             };
           });
 
-        setProducts(formattedProducts);
+        if (!cancelled) setProducts(formattedProducts);
       } catch (err) {
         console.error(err);
-        setError("Unable to load products. Please try again.");
+        if (!cancelled) setError("Unable to load products. Please try again.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchProducts();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Products belonging to the selected section
