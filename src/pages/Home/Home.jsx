@@ -6,9 +6,10 @@ import {
   ArrowRight,
   Gem,
   Heart,
-  MessageCircle,
-  Instagram,
+  MessageCircle
 } from "lucide-react";
+
+import InstagramIcon from "../../components/InstagramIcon.jsx";
 
 import {
   getFeaturedProducts,
@@ -449,7 +450,7 @@ function Home() {
         <div className="mx-auto max-w-7xl">
           <div className="mb-10 flex flex-col items-center text-center">
             <a href="https://www.instagram.com/aura.handbags/" target="_blank" rel="noopener noreferrer" className="mb-4 inline-flex items-center gap-2 text-aura-olive transition-colors hover:text-aura-brown" aria-label="Visit AURA on Instagram">
-              <Instagram size={19} strokeWidth={1.6} />
+              <InstagramIcon size={19} />
               <span className="text-xs tracking-wider">@aura.handbags</span>
             </a>
             <p className="mb-3 text-[10px] uppercase tracking-[0.3em] text-aura-olive">Follow Our Journey</p>
@@ -471,7 +472,7 @@ function Home() {
                 <a key={product.id} href="https://www.instagram.com/aura.handbags/" target="_blank" rel="noopener noreferrer" aria-label={`See AURA on Instagram — ${product.name}`} className="group relative block aspect-square overflow-hidden bg-aura-sage">
                   <img src={product.image} alt={product.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
                   <span className="absolute inset-0 flex items-center justify-center bg-aura-brown/0 text-white opacity-0 transition-all duration-300 group-hover:bg-aura-brown/45 group-hover:opacity-100">
-                    <Instagram size={27} strokeWidth={1.5} />
+                    <InstagramIcon size={27} />
                   </span>
                 </a>
               ))}
@@ -485,7 +486,7 @@ function Home() {
 
           <div className="mt-9 text-center">
             <a href="https://www.instagram.com/aura.handbags/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 bg-aura-brown px-8 py-4 text-[10px] uppercase tracking-[0.2em] text-white transition-all duration-300 hover:-translate-y-1 hover:bg-aura-olive">
-              <Instagram size={16} />
+              <InstagramIcon size={16} />
               Follow Us on Instagram
             </a>
           </div>
