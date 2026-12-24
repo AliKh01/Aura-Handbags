@@ -28,6 +28,7 @@ function Navbar() {
     { name: "Home", path: "/" },
     { name: "Handbags", path: "/shop?type=handbag", type: "handbag" },
     { name: "Accessories", path: "/shop?type=accessory", type: "accessory" },
+    { name: "About Us", path: "/about" },
   ];
 
   useEffect(() => {
