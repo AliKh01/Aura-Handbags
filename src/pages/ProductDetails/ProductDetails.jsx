@@ -26,12 +26,16 @@ function ProductDetails() {
 
   // Fetch product from Supabase
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProduct = async () => {
       try {
         setLoading(true);
         setError("");
 
         const data = await getProductById(id);
+
+        if (cancelled) return;
 
         setProduct(data);
 
@@ -53,13 +57,17 @@ function ProductDetails() {
         setQuantity(1);
       } catch (err) {
         console.error("Product loading error:", err);
-        setError("Unable to load this product.");
+        if (!cancelled) setError("Unable to load this product.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchProduct();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   // Loading
