@@ -5,6 +5,7 @@ import { CartProvider } from "./context/CartContext";
 import MainLayout from "./components/layout/MainLayout";
 
 import Home from "./pages/Home/Home";
+import About from "./pages/About/About";
 import Shop from "./pages/Shop/Shop";
 import ProductDetails from "./pages/ProductDetails/ProductDetails";
 import Cart from "./pages/Cart/Cart";
@@ -31,6 +32,7 @@ function App() {
           {/* Store Routes */}
           <Route element={<MainLayout />}>
             <Route path="/" element={<Home />} />
+            <Route path="/about" element={<About />} />
             <Route path="/shop" element={<Shop />} />
             <Route path="/product/:id" element={<ProductDetails />} />
             <Route path="/cart" element={<Cart />} />
