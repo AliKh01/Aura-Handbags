@@ -111,6 +111,7 @@ export async function getFeaturedProducts(limit = 3) {
     .from("products")
     .select(productSelect)
     .eq("is_active", true)
+    .eq("product_type", "handbag")
     .eq("is_featured", true)
     .order("created_at", { ascending: false })
     .limit(limit);
