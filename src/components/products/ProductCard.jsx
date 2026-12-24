@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 function ProductCard({ product }) {
   const colors = product.colors || [];
   const productImage =
+    product.image ||
     product.variants?.flatMap((variant) => variant.images || [])
       .find((image) => image.is_primary)?.image_url ||
     product.variants?.[0]?.images?.[0]?.image_url ||
