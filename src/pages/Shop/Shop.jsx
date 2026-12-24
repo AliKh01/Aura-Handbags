@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import productsFallback from "../../data/products";
 import { getProducts } from "../../services/productService";
 import ProductCard from "../../components/products/ProductCard";
+import ScrollReveal from "../../components/ScrollReveal.jsx";
 
 function Shop() {
   const [searchParams] = useSearchParams();
@@ -127,6 +128,7 @@ function Shop() {
       <div className="mx-auto max-w-7xl">
 
         {/* Page Heading */}
+        <ScrollReveal>
         <div className="mb-14 text-center">
           <p className="mb-4 text-xs uppercase tracking-[0.35em] text-aura-olive">
             Discover AURA
@@ -142,6 +144,7 @@ function Shop() {
               : "Explore our collection of timeless handbags, designed to bring elegance to every moment."}
           </p>
         </div>
+        </ScrollReveal>
 
         {/* Loading / Error / Products */}
         {loading ? (
@@ -162,6 +165,7 @@ function Shop() {
         ) : (
           <>
             {/* Filters */}
+            <ScrollReveal>
             <div className="mb-10 flex flex-col gap-5 border-y border-aura-brown/15 py-6 sm:flex-row sm:items-center sm:justify-between">
 
               <p className="text-sm text-aura-brown/70">
@@ -224,9 +228,11 @@ function Shop() {
 
               </div>
             </div>
+            </ScrollReveal>
 
             {/* Products Grid */}
             {filteredProducts.length > 0 ? (
+              <ScrollReveal>
               <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-7 md:gap-y-14 lg:grid-cols-4">
                 {filteredProducts.map((product) => (
                   <ProductCard
@@ -235,7 +241,9 @@ function Shop() {
                   />
                 ))}
               </div>
+              </ScrollReveal>
             ) : (
+              <ScrollReveal>
               <div className="py-24 text-center">
                 <h2 className="font-serif text-2xl text-aura-brown">
                   No {isAccessory ? "Accessories" : "Handbags"} Found
@@ -257,6 +265,7 @@ function Shop() {
                   Clear Filters
                 </button>
               </div>
+              </ScrollReveal>
             )}
           </>
         )}
