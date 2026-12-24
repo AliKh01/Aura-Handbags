@@ -182,13 +182,13 @@ function Home() {
     return () => clearTimeout(timer);
   }, [animating, bags.length, direction]);
 
-  // Automatic movement every 2.5 seconds
+  // Automatic movement every 4 seconds
   useEffect(() => {
     if (animating || bags.length < 2) return;
 
     const timer = setTimeout(() => {
       changeBag(1);
-    }, 2500);
+    }, 4000);
 
     return () => clearTimeout(timer);
   }, [activeIndex, animating, bags.length]);
