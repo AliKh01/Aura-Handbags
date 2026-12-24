@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Save, RefreshCw, Store, MapPin, Phone, Instagram, Facebook, Mail } from "lucide-react";
+import { Save, RefreshCw, Store, MapPin, Phone, Instagram, Mail } from "lucide-react";
 import toast from "react-hot-toast";
 import { getStoreSettings, updateStoreSettings } from "../../services/adminService";
 
