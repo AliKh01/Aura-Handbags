@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Gem, Heart, Sparkles } from "lucide-react";
+import ScrollReveal from "../../components/ScrollReveal.jsx";
 
 function About() {
   return (
     <div className="bg-white">
+      <ScrollReveal>
       <section className="relative overflow-hidden bg-aura-cream px-6 py-24 text-center md:py-32">
         <div className="mx-auto max-w-4xl">
           <p className="mb-5 text-[10px] uppercase tracking-[0.35em] text-aura-olive">
@@ -19,7 +21,9 @@ function About() {
           </p>
         </div>
       </section>
+      </ScrollReveal>
 
+      <ScrollReveal>
       <section className="px-6 py-20 md:px-10 md:py-28">
         <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-2 md:gap-20">
           <div className="relative">
@@ -55,7 +59,9 @@ function About() {
           </div>
         </div>
       </section>
+      </ScrollReveal>
 
+      <ScrollReveal>
       <section className="bg-aura-sage px-6 py-20 md:px-10 md:py-24">
         <div className="mx-auto max-w-6xl">
           <div className="mx-auto mb-14 max-w-xl text-center">
@@ -84,7 +90,9 @@ function About() {
           </div>
         </div>
       </section>
+      </ScrollReveal>
 
+      <ScrollReveal>
       <section className="bg-aura-cream px-6 py-20 text-center md:py-24">
         <p className="mb-3 text-[10px] uppercase tracking-[0.3em] text-aura-olive">Find Your AURA</p>
         <h2 className="font-serif text-4xl text-aura-brown md:text-5xl">Your style, your story.</h2>
@@ -95,6 +103,7 @@ function About() {
           Shop AURA <ArrowRight size={15} />
         </Link>
       </section>
+      </ScrollReveal>
     </div>
   );
 }
