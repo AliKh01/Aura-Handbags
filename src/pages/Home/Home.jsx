@@ -324,6 +324,36 @@ function Home() {
         shopLink="/shop"
       />
 
+      {/* About AURA Section */}
+      <section className="bg-aura-cream px-6 py-20 md:px-10 md:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 md:grid-cols-2 md:gap-16">
+          <div className="flex aspect-[5/4] items-center justify-center bg-aura-sage p-8">
+            <div className="flex h-full w-full flex-col items-center justify-center border border-aura-olive/40">
+              <span className="font-serif text-6xl tracking-[0.22em] text-aura-brown md:text-7xl">AURA</span>
+              <span className="mt-4 text-[9px] uppercase tracking-[0.4em] text-aura-olive">Elegance in every detail</span>
+            </div>
+          </div>
+          <div className="text-center md:text-left">
+            <p className="mb-3 text-[10px] uppercase tracking-[0.3em] text-aura-olive">A Little About Us</p>
+            <h2 className="font-serif text-4xl leading-tight text-aura-brown md:text-5xl">
+              Style is in the details.
+            </h2>
+            <div className="mx-auto mt-5 h-px w-14 bg-aura-olive md:mx-0" />
+            <p className="mx-auto mt-6 max-w-xl text-sm leading-8 text-aura-brown/70 md:mx-0">
+              At AURA, we believe the right handbag or accessory can bring
+              together an entire look. Discover elegant designs, thoughtful
+              details and pieces selected to complement your personal style.
+            </p>
+            <Link
+              to="/about"
+              className="mt-8 inline-flex items-center gap-3 border border-aura-brown px-7 py-4 text-[10px] uppercase tracking-[0.2em] text-aura-brown transition-all duration-300 hover:bg-aura-brown hover:text-white"
+            >
+              Discover Our Story <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Why AURA Section */}
       <section className="bg-aura-sage px-6 py-20 md:px-10 md:py-24">
         <div className="mx-auto max-w-7xl">
